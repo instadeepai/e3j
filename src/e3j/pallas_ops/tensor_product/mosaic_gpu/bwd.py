@@ -232,6 +232,9 @@ def _reduce_dy(
     for yi in range(rows):
         dy_rows_smem[yi, :] = _or_zero(dy[yi] if yi < len(dy) else None, zero_row)
     plgpu.commit_smem()
-    dy_gmem[row, 0:rows] = jnp.sum(
-        plgpu.load(dy_rows_smem, layout=dy_tile_layout), axis=-1
+    # The optimized store rejects this reduced layout.
+    plgpu.store(
+        dy_gmem.at[row, 0:rows],
+        jnp.sum(plgpu.load(dy_rows_smem, layout=dy_tile_layout), axis=-1),
+        optimized=False,
     )

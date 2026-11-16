@@ -8,7 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com).
 
 ### Changed
 
+- The `pallas` extra requires JAX 0.12.0 or later.
+
 ### Fixed
+
+- The Mosaic GPU convolution backward and the `OUTER` tensor product backward
+  compile on JAX 0.12, which failed with `TransferPlanDerivationError` on the
+  channel-summed `dy` store.
 
 ### Added
 

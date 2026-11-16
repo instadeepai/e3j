@@ -266,9 +266,9 @@ class _BackwardPlan:
         kernel. Adding in place would mean reading back from global memory,
         which isn't allowed for rows this short (under 128 elements).
         """
-        dy_gmem[edge, 0 : self.dy_tile_rows] = jnp.sum(
-            plgpu.load(dy_rows_smem, layout=self.dy_tile_layout), axis=-1
-        )
+        dy = jnp.sum(plgpu.load(dy_rows_smem, layout=self.dy_tile_layout), axis=-1)
+        # The optimized store rejects this reduced layout.
+        plgpu.store(dy_gmem.at[edge, 0 : self.dy_tile_rows], dy, optimized=False)
 
     def zero_dropped_edges(
         self,
