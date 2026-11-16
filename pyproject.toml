@@ -17,7 +17,7 @@ dependencies = [
     "jax >= 0.6.2",
     "e3nn-jax >= 0.20.6",
     "flax ~= 0.12.0",
-    "setuptools>=75.8,<78.2",
+    "setuptools>=84.1",
     "pydantic>=2.13.3, <3",
 ]
 
