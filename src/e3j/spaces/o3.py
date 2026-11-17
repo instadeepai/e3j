@@ -23,7 +23,7 @@ from jax import Array
 from e3j.spaces.so3 import SO3Irrep
 from e3j.spaces.space import IrrepSum
 
-_IRREP_REGEX = r"^(\d*)([e|o])$"
+_IRREP_REGEX = r"^(\d*)(e|o)$"
 _OPLUS_REGEX = r"\s*\+\s*"
 _MUL_REGEX = r"^(\d*)\s*x\s*(.*)"
 

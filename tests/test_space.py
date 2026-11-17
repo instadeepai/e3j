@@ -167,6 +167,17 @@ class TestSO3Space2(_TestSO3Space):
     space = SO3Space([(8, 0), (2, 1), (8, 2)])
 
 
+@pytest.mark.parametrize("bad", ["0|", "5|", "|", "1eo", "1x"])
+def test_o3irrep_rejects_invalid_parity(bad):
+    """Only 'e' or 'o' are valid parity characters ('|' must not be accepted)."""
+    with pytest.raises(ValueError):
+        O3Irrep(bad)
+    with pytest.raises(ValueError):
+        O3Space(f"2x{bad}")
+    with pytest.raises(ValueError):
+        O3Space(f"0e + {bad}")
+
+
 def test_o3space_from_mul_irrep_tuple():
     """O3Space must accept tuple[e3nn.MulIrrep].
 
