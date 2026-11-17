@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import math
+
 import jax.numpy as jnp
 import numpy as np
 from jax import Array
@@ -109,6 +111,7 @@ class Convolution:
                 supports only `SENDER`, every other fused path takes either.
             layout: Specifies the channel axis, `TRAILING_CHANNELS` is faster.
             avg_num_neighbors: If given, messages are divided by this factor.
+                Must be a positive finite number.
             normalization: Normalization of the tensor product's Clebsch-Gordan
                 coefficients, see :class:`e3j.utils.options.TensorProductNormalization`.
             config: Global :class:`e3j.utils.config.Config` (optional) pointing
@@ -120,7 +123,20 @@ class Convolution:
             value dtype may be `float16`, `float32` or `float64`: the fused
             convolution is trailing channels only, so it never hits the
             `atomicAdd` float16 restriction.
+
+        Raises:
+            ValueError: If `avg_num_neighbors` is not a positive finite number.
         """
+        if avg_num_neighbors is not None:
+            try:
+                valid = math.isfinite(avg_num_neighbors) and avg_num_neighbors > 0
+            except TypeError:
+                valid = False
+            if not valid:
+                raise ValueError(
+                    "avg_num_neighbors must be a positive finite number or None, "
+                    f"got {avg_num_neighbors!r}."
+                )
         self.config = utils.config.snapshot(config)
         # Tensor product block
         otimes = TensorProduct(

@@ -183,6 +183,20 @@ class _TestConvolution:
             scaled(*inputs, senders, receivers),
         )
 
+    @pytest.mark.parametrize(
+        "avg", [0.0, -0.0, -2.0, float("inf"), float("-inf"), float("nan")]
+    )
+    def test_avg_num_neighbors_invalid(self, avg):
+        """Non-positive or non-finite `avg_num_neighbors` is rejected eagerly."""
+        with pytest.raises(ValueError, match="avg_num_neighbors"):
+            Convolution(
+                (self.node_irreps, self.edge_irreps),
+                self.out,
+                layout=self.layout,
+                avg_num_neighbors=avg,
+                graph_ordering="NONE",
+            )
+
     def test_jittable(self, module, inputs, graph):
         """Module can be compiled (CG/CSR setup excluded from the trace)."""
         senders, receivers = graph
