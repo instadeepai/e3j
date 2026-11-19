@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com).
 ### Changed
 
 - The `pallas` extra requires JAX 0.12.0 or later.
+- `GraphCSR` now rejects an edge list it cannot encode as a contiguous CSR
+  (rank, shape, dtype, bounds, receiver order). `Convolution.__call__` applies
+  the same checks, plus the order its fused kernels require.
 
 ### Fixed
 
@@ -18,6 +21,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com).
 - The Mosaic GPU convolution backward and the `OUTER` tensor product backward
   compile on JAX 0.12, which failed with `TransferPlanDerivationError` on the
   channel-summed `dy` store.
+- `GraphCSR` no longer derives adjacency from a malformed edge list: an
+  out-of-range endpoint is rejected, or dropped under tracing, instead of being
+  clipped onto node 0.
 
 ### Added
 

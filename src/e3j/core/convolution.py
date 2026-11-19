@@ -355,6 +355,17 @@ class Convolution:
             params,
         )
 
+    @property
+    def required_ordering(self) -> options.GraphOrdering:
+        """Endpoint the edge list must be sorted by, or `NONE` when any order works.
+
+        Only the fused kernels build a CSR from the edge order; `_unfused_eval`
+        gathers and scatters, so it accepts any order.
+        """
+        if self.config.convolution == options.Convolution.UNFUSED:
+            return options.GraphOrdering.NONE
+        return self.graph_ordering
+
     def __call__(
         self,
         node_features: Array,
@@ -393,6 +404,15 @@ class Convolution:
             additionally requires the symmetry assumptions documented on the
             class.
         """
+        # The fused kernels build their CSR from tracers, so this is the last
+        # point where a bad endpoint or edge order is visible.
+        GraphCSR.validate_edges(
+            node_features.shape[0],
+            senders,
+            receivers,
+            sorted_by=self.required_ordering,
+        )
+
         # Edges touching a padding node are excluded from every path: dropped
         # from the CSR (no kernel work) so padding never inflates the aggregation.
         if node_mask is not None:
