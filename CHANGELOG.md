@@ -12,6 +12,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com).
 
 ### Fixed
 
+- `SO3Irrep` and `SO3Space` keep every digit of a degree written as a string,
+  so `l >= 10` is no longer truncated to its first digit (`SO3Space("1x12")`
+  used to be `1x1`, `dim = 3`, and is now `1x12`, `dim = 25`).
 - The Mosaic GPU convolution backward and the `OUTER` tensor product backward
   compile on JAX 0.12, which failed with `TransferPlanDerivationError` on the
   channel-summed `dy` store.

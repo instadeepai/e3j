@@ -51,10 +51,9 @@ class SO3Irrep(Irrep):
         assert len(args) == 1, "SO3Irrep should be initialized with a single argument"
         if isinstance(args[0], str):
             parsed = re.findall(_SO3_IRREP_REGEX, args[0])
-            if not len(parsed):
+            if not (parsed and parsed[0]):
                 raise ValueError(f"Could not parse SO3Irrep string {args[0]} as str(l)")
-            l, *_ = parsed[0]
-            self.l = int(l)
+            self.l = int(parsed[0])
         elif isinstance(args[0], SO3Irrep):
             self.l = args[0].l
         elif isinstance(args[0], int):
@@ -113,7 +112,6 @@ class SO3Space(IrrepSum[SO3Irrep]):
     In e3nn-like notation, subspaces are separated with `"+"` and multiplicities
     act on irreducibles with `"x"`, e.g.
 
-        >>> space = SO3Space("16x0e + 8x1e + 8x2e")
         >>> space = SO3Space("16x0 + 8x1 + 8x2")
         >>> space = SO3Space([(16, 0), (8, 1), (8, 2)])
     """

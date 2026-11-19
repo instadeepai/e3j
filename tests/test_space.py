@@ -22,7 +22,7 @@ import pytest
 
 from e3j.arrays import O3Array, SO3Array
 from e3j.arrays.array import Array, IndexArray
-from e3j.spaces import Finite, O3Irrep, O3Space, SO3Space
+from e3j.spaces import Finite, O3Irrep, O3Space, SO3Irrep, SO3Space
 
 
 def test_space_array_type():
@@ -165,6 +165,43 @@ class TestSO3Space1(_TestSO3Space):
 
 class TestSO3Space2(_TestSO3Space):
     space = SO3Space([(8, 0), (2, 1), (8, 2)])
+
+
+@pytest.mark.parametrize("l", [0, 1, 9, 10, 12, 123])
+def test_so3irrep_multidigit_str(l):
+    """A multi-digit `l` given as a string must not be truncated to its first digit."""
+    assert SO3Irrep(str(l)).l == l
+
+
+@pytest.mark.parametrize(
+    ("text", "expect"),
+    [
+        ("1x10", SO3Space([(1, 10)])),
+        ("1x12", SO3Space([(1, 12)])),
+        ("12", SO3Space([(1, 12)])),
+        ("16x12", SO3Space([(16, 12)])),
+        ("2x12 + 1x10", SO3Space([(2, 12), (1, 10)])),
+    ],
+)
+def test_so3space_multidigit_str(text, expect):
+    """e3nn-style strings with a multi-digit `l` match the equivalent block list."""
+    space = SO3Space(text)
+    assert space == expect
+    assert str(space) == str(expect)
+
+
+@pytest.mark.parametrize("l", [9, 10, 12])
+def test_so3space_str_roundtrip_multidigit_str(l):
+    """`SO3Space(str(space))` round-trips spaces whose `l` has several digits."""
+    space = SO3Space([(16, l), (2, 0)])
+    assert SO3Space(str(space)) == space
+
+
+@pytest.mark.parametrize("bad", ["", "1x", "+"])
+def test_so3irrep_rejects_empty(bad):
+    """Empty degrees are rejected with the parsing error, not `int('')`."""
+    with pytest.raises(ValueError, match="Could not parse SO3Irrep string"):
+        SO3Space(bad)
 
 
 @pytest.mark.parametrize("bad", ["0|", "5|", "|", "1eo", "1x"])
