@@ -35,5 +35,3 @@ Utilities
 
     sparse.SparseMixin
     irreps.irrep_range
-    factorials.fact
-    factorials.bifact

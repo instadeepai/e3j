@@ -13,12 +13,12 @@
 # limitations under the License.
 
 import functools
+import math
 
 import jax
 import numpy as np
 
 from e3j.core.polynomials import Monomial, Polynomial
-from e3j.utils.factorials import bifact_even, bifact_odd
 
 HBAR = 1
 
@@ -143,5 +143,7 @@ def norm_s2(l: int) -> jax.Array:
     This function returns the square-root of the r.h.s. above, i.e.
     the L2-norm of `(x + jy)**l` on the unit sphere.
     """
-    norm2 = 4 * np.pi * bifact_even(2 * l) / bifact_odd(2 * l + 1)
-    return np.sqrt(norm2)
+    l = int(l)  # numpy integers must not reach the big-int shift below
+    even = math.factorial(l) << l  # (2l)!!   = 2**l * l!
+    odd = math.factorial(2 * l + 1) // even  # (2l+1)!! = (2l+1)! / (2l)!!
+    return np.sqrt(4 * np.pi * (even / odd))
