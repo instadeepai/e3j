@@ -24,6 +24,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com).
 - `GraphCSR` no longer derives adjacency from a malformed edge list: an
   out-of-range endpoint is rejected, or dropped under tracing, instead of being
   clipped onto node 0.
+- `DENSE` and `SPARSE` aggregation honour `layout="TRAILING_CHANNELS"` (the
+  default layout), which contracted the channel axis instead of the
+  coefficients: a `dot_general` error, or a transposed result when there were
+  as many channels as coefficients.
 
 ### Added
 

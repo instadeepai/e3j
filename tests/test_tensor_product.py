@@ -68,6 +68,28 @@ def test_sparse_coo_coalesce():
     np.testing.assert_array_equal(coo.todense(), dense)
 
 
+@pytest.mark.parametrize("layout", ["LEADING_CHANNELS", "TRAILING_CHANNELS"])
+@pytest.mark.parametrize("aggregation", ["DENSE", "SPARSE"])
+@pytest.mark.parametrize("n_channels", [3, None])
+def test_aggregation_layout(aggregation, layout, n_channels):
+    """DENSE and SPARSE aggregations match SCATTER in every channel layout."""
+    irreps = ("2x0e+1x1o", "2x0e+1x1o")
+    out = "1x0e+1x1o"
+    with e3j.config.use(aggregation="SCATTER", tensor_product="UNFUSED"):
+        tp_ref = TensorProduct(irreps, out, layout=layout)
+    with e3j.config.use(aggregation=aggregation, tensor_product="UNFUSED"):
+        tp = TensorProduct(irreps, out, layout=layout)
+    # `None`: as many channels as coefficients, which used to hide a transpose.
+    K = n_channels or tp.nnz
+    key1, key2 = random.split(random.key(0))
+    x1 = random.normal(key1, (2, K, tp.source[0].dim))
+    x2 = random.normal(key2, (2, K, tp.source[1].dim))
+    if layout == "TRAILING_CHANNELS":
+        x1, x2 = jnp.swapaxes(x1, -1, -2), jnp.swapaxes(x2, -1, -2)
+    expect = tp_ref(x1, x2)
+    assert_allclose(expect, tp(x1, x2))
+
+
 class _TestTensorProduct:
     """Base class for tensor product tests."""
 

@@ -219,16 +219,22 @@ class SparseMixin:
             unique_indices=True,
         )
 
-    def _aggregate_matmul(self, values):
+    def _aggregate_matmul(self, values, layout: options.Layout | str = "E3NN"):
         """Aggregate values on output coordinates using `matmul`.
 
         Args:
             values (jnp.ndarray): an array of shape (N, self.nnz),
-                e.g. the product of CG coefficients with input coordinates.
+                e.g. the product of CG coefficients with input coordinates,
+                or `(N, self.nnz, channels)` for trailing channels.
 
         Returns:
-            jnp.ndarray: array of shape `(N, target.dim)`.
+            jnp.ndarray: array of shape `(N, target.dim)`,
+                or `(N, target.dim, channels)` for trailing channels.
         """
+        if options.Layout.parse(layout) == options.Layout.TRAILING_CHANNELS:
+            # Contract `nnz`, not channels; swapaxes also works for a BCOO matrix.
+            out = jnp.swapaxes(values, -1, -2) @ self.target_matrix
+            return jnp.swapaxes(out, -1, -2)
         return values @ self.target_matrix
 
     def _aggregate_scatter(self, values, layout: options.Layout | str = "E3NN"):
@@ -292,7 +298,7 @@ class SparseMixin:
             options.Aggregation.DENSE,
             options.Aggregation.SPARSE,
         ):
-            return self._aggregate_matmul(values)
+            return self._aggregate_matmul(values, layout=layout)
 
         if self.aggregation_method in (
             options.Aggregation.SCATTER,
