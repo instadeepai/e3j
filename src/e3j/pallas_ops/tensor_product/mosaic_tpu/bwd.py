@@ -134,9 +134,9 @@ class _BwdTrailingChannelKernel(BwdKernel):
         )
 
         assert len(x.shape) == 3, f"x must be (batch, x_dim, channel), got {x.shape}"
-        assert (
-            len(dz.shape) == 3
-        ), f"dz must be (batch, out_dim, channel), got {dz.shape}"
+        assert len(dz.shape) == 3, (
+            f"dz must be (batch, out_dim, channel), got {dz.shape}"
+        )
         self._validate_y(x, y)
         assert x.shape[0] == dz.shape[0], "Batch sizes must match for x and dz"
         assert x.shape[0] == y.shape[0], "Batch sizes must match for x and y"
@@ -577,9 +577,9 @@ class _BwdTrailingChannelOuterKernel(_BwdTrailingChannelKernel):
         return dy[:batch, :y_dim]
 
     def _validate_y(self, x: jax.Array, y: jax.Array) -> None:
-        assert (
-            len(y.shape) == 2
-        ), f"OUTER mode requires 2D y (batch, y_dim), got {y.shape}"
+        assert len(y.shape) == 2, (
+            f"OUTER mode requires 2D y (batch, y_dim), got {y.shape}"
+        )
 
     def pack_y(self, y: jax.Array, n_batch_packed_in_channel: int) -> jax.Array:
         """pack y:`(batch, y_dim)` -> `(packed_batch_size, y_dim * k)`."""
@@ -622,8 +622,7 @@ class _BwdTrailingChannelOuterKernel(_BwdTrailingChannelKernel):
             def _broadcast(yi: int) -> jax.Array:
                 seg = y_vmem[
                     :,
-                    yi
-                    * n_batch_packed_in_channel : (yi + 1)
+                    yi * n_batch_packed_in_channel : (yi + 1)
                     * n_batch_packed_in_channel,
                 ]  # (batch_block_size, k)
                 seg = jnp.broadcast_to(
@@ -740,9 +739,9 @@ class _BwdTrailingChannelMapKernel(_BwdTrailingChannelKernel):
         return dy.transpose(1, 0, 2)[:batch, :, :num_channels]
 
     def _validate_y(self, x: jax.Array, y: jax.Array) -> None:
-        assert (
-            len(y.shape) == 3 and x.shape[-1] == y.shape[-1]
-        ), f"MAP mode requires 3D y with matching channel, got x={x.shape} y={y.shape}"
+        assert len(y.shape) == 3 and x.shape[-1] == y.shape[-1], (
+            f"MAP mode requires 3D y with matching channel, got x={x.shape} y={y.shape}"
+        )
 
     def pack_y(self, y: jax.Array, n_batch_packed_in_channel: int) -> jax.Array:
         """MAP y is `(batch, y_dim, channel)` -> packed identically to x: `(packed_batch_size, y_dim, 128)`."""

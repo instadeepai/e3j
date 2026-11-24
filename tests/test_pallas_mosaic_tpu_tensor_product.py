@@ -325,9 +325,9 @@ def _mtpu_tp(in1: str, in2: str, out: str | None, mode: options.MixingMode):
         mode=mode,
         sort=True,
     )
-    assert (
-        tp.config.tensor_product == options.TensorProduct.FUSED_MOSAIC_TPU
-    ), "TensorProduct should dispatch to the Mosaic TPU kernel"
+    assert tp.config.tensor_product == options.TensorProduct.FUSED_MOSAIC_TPU, (
+        "TensorProduct should dispatch to the Mosaic TPU kernel"
+    )
     return tp
 
 
@@ -499,18 +499,18 @@ def _assert_input_sharded(compiled, batch, channels, dim_leading=False) -> None:
         + x_operand
     )
     hlo = compiled.as_text()
-    assert re.search(
-        pattern, hlo
-    ), f"expected a sharded tpu_custom_call matching {pattern!r}\n\n{hlo}"
+    assert re.search(pattern, hlo), (
+        f"expected a sharded tpu_custom_call matching {pattern!r}\n\n{hlo}"
+    )
 
 
 def _assert_grad_sharded(compiled, batch, channels, dim_leading=False) -> None:
     dx = _x_operand(batch, channels, dim_leading)
     pattern = r"= \(" + dx + r'.+?custom_call_target="tpu_custom_call"'
     hlo = compiled.as_text()
-    assert re.search(
-        pattern, hlo
-    ), f"expected a sharded backward tpu_custom_call matching {pattern!r}\n\n{hlo}"
+    assert re.search(pattern, hlo), (
+        f"expected a sharded backward tpu_custom_call matching {pattern!r}\n\n{hlo}"
+    )
 
 
 def _virtual_tpu_mesh(axis: str = "batch") -> Mesh:

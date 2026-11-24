@@ -228,7 +228,6 @@ class TestBigotimesPullback_ReducibleInputs(_TestBigotimesPullback):
 
 
 class TestBigotimes_1_1_1(_TestBigotimes):
-
     out = None
     ins = ["1o", "1o", "1o"]
 
@@ -241,20 +240,17 @@ class TestBigotimes_1_1_1(_TestBigotimes):
 
 
 class TestBigotimes_1_2_1(_TestBigotimes):
-
     out = None
     ins = ["1o", "2e", "1o"]
 
 
 class TestBigotimes_1_2_1_dense(_TestBigotimes):
-
     out = None
     ins = ["1o", "2e", "1o"]
     aggregation_method = "dense"
 
 
 class TestBigotimes_01_012_01(_TestBigotimes):
-
     out = "0e + 0o + 1o + 1e + 2e + 2o"
     ins = ["0e+1o", "0e+1o+2e", "0e+1o"]
     l_max = 3
@@ -274,7 +270,6 @@ class TestBigotimes_01_012_01(_TestBigotimes):
 
 
 class TestBigotimes_1_2_1_2_lmax2(_TestBigotimes):
-
     out = None
     ins = ["1o", "2e", "1o", "2e"]
     l_max = 2

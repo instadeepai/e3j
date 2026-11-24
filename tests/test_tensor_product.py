@@ -198,28 +198,24 @@ class _TestTensorProduct:
 
 
 class TestTensorProduct_1_1(_TestTensorProduct):
-
     out = None
     in1 = "1o"
     in2 = "1o"
 
 
 class TestTensorProduct_2_2(_TestTensorProduct):
-
     out = None
     in1 = "2e"
     in2 = "2e"
 
 
 class TestTensorProduct_012_123(_TestTensorProduct):
-
     out = None
     in1 = "3x0e + 2x1o + 2e"
     in2 = "1o + 2x2e + 3e"
 
 
 class TestTensorProduct_out012_012_012(_TestTensorProduct):
-
     out = "0e + 1o + 2e"
     in1 = "2x0e + 2x1o + 2x2e"
     in2 = "4x0e + 1o + 2x2e"
@@ -275,7 +271,6 @@ class TestLayout_012_012(_TestTensorProductLayout):
 
 @pytest.mark.e3j_ops
 class TestTensorProductFused(_TestTensorProduct):
-
     out = "0e + 1o + 2e"
     in1 = "2x0e + 2x1o + 2x2e"
     in2 = "4x0e + 1o + 2x2e"

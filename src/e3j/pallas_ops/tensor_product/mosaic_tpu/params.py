@@ -60,9 +60,9 @@ class PallasMosaicTPUTensorProductParams(
     """Parameters for a Pallas mosaic TPU tensor product operation."""
 
     def __post_init__(self):
-        assert (
-            self.layout == options.Layout.TRAILING_CHANNELS
-        ), f"Layout {self.layout} is not supported."
+        assert self.layout == options.Layout.TRAILING_CHANNELS, (
+            f"Layout {self.layout} is not supported."
+        )
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, PallasMosaicTPUTensorProductParams):

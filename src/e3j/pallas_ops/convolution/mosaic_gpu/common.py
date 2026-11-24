@@ -131,8 +131,7 @@ def validate_operands(
     ):
         if operand.dtype != jnp.float32:
             raise NotImplementedError(
-                f"the Mosaic GPU convolution is float32-only, {name} is "
-                f"{operand.dtype}"
+                f"the Mosaic GPU convolution is float32-only, {name} is {operand.dtype}"
             )
     if channels < WARPGROUP_LANES or channels % WARPGROUP_LANES:
         raise NotImplementedError(

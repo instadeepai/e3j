@@ -228,7 +228,7 @@ class Polynomial:
         if not len(ps):
             raise ValueError("Cannot concatenate empty polynomial sequence.")
         # stack monomials if necessary
-        if any(not (p.monomials is ps[0].monomials) for p in ps[1:]):
+        if any(p.monomials is not ps[0].monomials for p in ps[1:]):
             monomials = Monomial.concat(tuple(p.monomials for p in ps))
         else:
             monomials = ps[0].monomials
@@ -460,7 +460,6 @@ class MonomialC(Monomial):
 
 
 class PolynomialC(Polynomial):
-
     def aggregate(self, mx: jax.Array) -> jax.Array:
         n_real = self.coef_t.shape[0]
         real, imag = mx[:, :n_real], mx[:, n_real:]

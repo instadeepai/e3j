@@ -509,9 +509,9 @@ class _MessagePassingBwdKernel:
         n_nodes, x_dim, channels = x.shape
         chunk_rows = num_sublanes
         n_edges, y_dim = y.shape
-        assert (
-            y_dim <= num_lanes
-        ), f"bwd requires y_dim <= {num_lanes} (single lane tile); got {y_dim}."
+        assert y_dim <= num_lanes, (
+            f"bwd requires y_dim <= {num_lanes} (single lane tile); got {y_dim}."
+        )
         _, num_irrep_blocks, _ = edge_scalars.shape
         out_dim = params.z_space.dim
 
@@ -570,9 +570,9 @@ class _MessagePassingBwdKernel:
             f"channel_block={channel_block} must be a whole number of {lane_tile}-lane "
             f"tiles dividing the padded channel count {channels_padded}."
         )
-        assert (
-            bwd_config.assume_sender_sorted
-        ), "bwd requires sender-sorted edges; sort outside the kernel otherwise."
+        assert bwd_config.assume_sender_sorted, (
+            "bwd requires sender-sorted edges; sort outside the kernel otherwise."
+        )
         x = jnp.pad(x, (no_pad, no_pad, (0, channels_padded - channels)))
         dz = jnp.pad(dz, (no_pad, no_pad, (0, channels_padded - channels)))
         piece_width = _piece_width(channel_block, num_lanes)
@@ -895,9 +895,7 @@ class _MessagePassingBwdKernel:
                     senders_read = lambda j: senders_smem[0, j]  # noqa: E731
                     receivers_read = lambda k: receivers_smem[0, k]  # noqa: E731
                     senders_next_read = lambda j: senders_next_smem[0, j]  # noqa: E731
-                    receivers_next_read = lambda k: receivers_next_smem[
-                        0, k
-                    ]  # noqa: E731
+                    receivers_next_read = lambda k: receivers_next_smem[0, k]  # noqa: E731
 
                     # ---- 1. gather x[sender] and dz[receiver], one edge per row ----
                     slot = block_idx % 2 if direct or c.double_stage else 0
@@ -987,8 +985,8 @@ class _MessagePassingBwdKernel:
 
                         # ---- 3. CG sweep: all three gradients in one CG pass ----
                         with named_scope("cg_sweep"):
-                            dx_acc = {xi: zero for xi in c.xi_used}
-                            dy_acc = {yi: zero for yi in c.yi_used}
+                            dx_acc = dict.fromkeys(c.xi_used, zero)
+                            dy_acc = dict.fromkeys(c.yi_used, zero)
                             for block, zi_group in c.cg_by_block:
                                 cg_dz = {}
                                 for zi, paths in zi_group:

@@ -200,9 +200,9 @@ def tensor_product(
             )
 
         def partition(mesh, arg_shapes, result_shape):
-            assert (
-                len(arg_shapes) == 4
-            ), "Expected four arguments: coef, x, y, coef_ranges"
+            assert len(arg_shapes) == 4, (
+                "Expected four arguments: coef, x, y, coef_ranges"
+            )
             assert len(arg_shapes[1].shape) in (
                 2,
                 3,
@@ -407,9 +407,9 @@ def tensor_product_bwd(
             )
 
         def partition(mesh, arg_shapes, result_shape):
-            assert (
-                len(arg_shapes) == 5
-            ), "Expected five arguments: coef_bwd, x, y, ct_z, coef_ranges"
+            assert len(arg_shapes) == 5, (
+                "Expected five arguments: coef_bwd, x, y, ct_z, coef_ranges"
+            )
             if len(arg_shapes[1].shape) not in (2, 3):
                 raise ShardingError(
                     f"Expected x rank 2 or 3, got {arg_shapes[1].shape}"

@@ -61,9 +61,9 @@ def _num_shards(mesh, axes: tuple[str, ...]) -> int:
 def _assert_graphs_divide_shards(axis_size: int) -> None:
     mesh, axes = _active_mesh_axes()
     d = _num_shards(mesh, axes)
-    assert (
-        axis_size % d == 0
-    ), f"data-parallel batch of {axis_size} graphs not divisible by {d} devices"
+    assert axis_size % d == 0, (
+        f"data-parallel batch of {axis_size} graphs not divisible by {d} devices"
+    )
 
 
 def _shard_index(mesh, axes: tuple[str, ...]) -> jax.Array:

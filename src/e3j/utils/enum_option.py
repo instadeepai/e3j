@@ -41,7 +41,7 @@ class EnumOption(Enum):
             options = " | ".join(cls.__members__)
             raise KeyError(
                 f"expected one of ({options}) for {cls.__name__}, got {key!r}"
-            )
+            ) from None
 
     @classmethod
     def parse_value(cls, key: str | Self) -> int | Any:

@@ -64,9 +64,9 @@ class PallasMosaicTPUMessagePassingConvolutionParams(
     irrep_block_of_output: np.ndarray = field(init=False)
 
     def __post_init__(self):
-        assert (
-            self.layout == options.Layout.TRAILING_CHANNELS
-        ), f"Layout {self.layout} is not supported; only TRAILING_CHANNELS."
+        assert self.layout == options.Layout.TRAILING_CHANNELS, (
+            f"Layout {self.layout} is not supported; only TRAILING_CHANNELS."
+        )
         irrep_block_of_output = np.empty((self.z_space.dim,), dtype=np.int32)
         offset = 0
         block_idx = 0

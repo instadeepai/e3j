@@ -100,9 +100,9 @@ def tensor_product_reference(
     n_rows = x.shape[0]
 
     if mode == "MAP":
-        assert (
-            x.ndim == 3 and y.ndim == 3
-        ), "MAP mode requires channel dims on both x and y"
+        assert x.ndim == 3 and y.ndim == 3, (
+            "MAP mode requires channel dims on both x and y"
+        )
         assert x.shape[1] == y.shape[1], "MAP mode requires channels_x == channels_y"
         shape_out = (n_rows, x.shape[1], num_out)
         out = jnp.zeros(shape_out, dtype=x.dtype)
@@ -128,9 +128,9 @@ def tensor_product_reference(
         return out.at[..., idx[0]].add(cxy)
 
     if mode == "INNER":
-        assert (
-            x.ndim == 3 and y.ndim == 3
-        ), "INNER mode requires channel dims on both x and y"
+        assert x.ndim == 3 and y.ndim == 3, (
+            "INNER mode requires channel dims on both x and y"
+        )
         assert x.shape[1] == y.shape[1], "INNER mode requires channels_x == channels_y"
         shape_out = (n_rows, num_out)
         out = jnp.zeros(shape_out, dtype=x.dtype)

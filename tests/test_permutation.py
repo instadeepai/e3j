@@ -22,7 +22,6 @@ from e3j.core.permutation import Permutation
 
 
 class _TestPermutationSort:
-
     rep_in: str
     batch_size: int = 8
     _seed: int = 42
@@ -76,15 +75,12 @@ class _TestPermutationSort:
 
 
 class TestPermutationSort_121(_TestPermutationSort):
-
     rep_in = "2x1o + 3x2e + 3x1o"
 
 
 class TestPermutation_2143(_TestPermutationSort):
-
     rep_in = "2x2e + 4x1o + 2x4e + 3x3o"
 
 
 class TestPermutation_12012(_TestPermutationSort):
-
     rep_in = "1e + 2e + 0e + 1o + 2e"

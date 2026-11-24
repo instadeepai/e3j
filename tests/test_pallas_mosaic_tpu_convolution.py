@@ -759,9 +759,9 @@ def test_backward_channel_strides_match_unfused(channel_block):
     for name, got, want in zip(
         ("d_node_feats", "d_sph", "d_edge_scalars"), gradients, expected
     ):
-        assert (
-            _rel(got, want) < RTOL
-        ), f"{name} mismatch at channel_block={channel_block}"
+        assert _rel(got, want) < RTOL, (
+            f"{name} mismatch at channel_block={channel_block}"
+        )
 
 
 def _ragged_params(conv, fwd_edge_block_size, bwd_edge_block_size):

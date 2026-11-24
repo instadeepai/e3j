@@ -86,9 +86,9 @@ class Linear(nn.Module):
         for i, block in enumerate(self.blocks):
             if isinstance(self.kernel_init, Initializer):
                 kernel_init, scale = self.kernel_init, 1.0
-                assert (
-                    not self.rescale_gradients
-                ), "`rescale_gradients` requires LinearInitialization option."
+                assert not self.rescale_gradients, (
+                    "`rescale_gradients` requires LinearInitialization option."
+                )
             else:
                 std, scale = _get_weights_std_and_scaling(
                     m_out=block.shape[0],

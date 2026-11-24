@@ -65,8 +65,7 @@ def _check_endpoint_arrays(num_nodes: int, sender: Array, receiver: Array) -> No
     for name, endpoint in (("sender", sender), ("receiver", receiver)):
         if not jnp.issubdtype(jnp.result_type(endpoint), jnp.integer):
             raise TypeError(
-                f"`{name}` must have an integer dtype, got "
-                f"{jnp.result_type(endpoint)}."
+                f"`{name}` must have an integer dtype, got {jnp.result_type(endpoint)}."
             )
 
 

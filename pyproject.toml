@@ -65,6 +65,9 @@ dev = [
     "pytest-env == 1.1.5",
     "pytest-xdist == 3.8.0",
     "pre-commit == 3.7.1",
+    # Keep in sync with the `ruff-pre-commit` rev in .pre-commit-config.yaml, so
+    # a local `ruff` run matches the hook.
+    "ruff == 0.17.3",
     "pybind11 >= 2.13.6",
     "wheel>=0.45.1,<0.47.0",
 ]
@@ -87,3 +90,38 @@ members = ["lib/*"]
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[tool.ruff]
+target-version = "py312"
+# Only honoured for explicitly-passed paths with `--force-exclude`, which the
+# ruff-pre-commit hooks pass; a bare `ruff check docs/conf.py` still lints it.
+extend-exclude = ["docs/*.py"]
+
+[tool.ruff.lint]
+# E/W/F: pycodestyle + pyflakes, I: isort, N: pep8-naming, A: flake8-builtins,
+# C4: flake8-comprehensions, B: flake8-bugbear, PT: flake8-pytest-style,
+# T10: debugger statements.
+select = ["E", "W", "F", "I", "N", "A", "C4", "B", "PT", "T10"]
+# Deliberate: conflicts with the formatter, or accepts `l` and math-style names.
+# The rest is pre-existing style debt; drop a code once the tree is clean.
+ignore = [
+    "E501", "E741", "C401", "C408", "N801", "N803", "N806",
+    "A001", "A005", "C400", "E713", "E721", "E722", "E731", "F401", "F541",
+    "N802", "N804", "PT006", "PT011", "PT018", "PT028",
+    # Opt-in in flake8-bugbear (`--extend-select B9`), so never enforced here:
+    # adding `strict=` at every `zip()` is a change of its own.
+    "B905",
+]
+
+[tool.ruff.format]
+# Leave code blocks in Markdown docs as written.
+exclude = ["*.md"]
+
+# Only false positives remain; every real finding is fixed.
+[tool.ruff.lint.per-file-ignores]
+# @pl.when/@pl.loop trace inside the iteration that binds the loop variable.
+"src/e3j/pallas_ops/convolution/mosaic_tpu/common.py" = ["B023"]
+# `@cache` here is e3j.utils.cache, not functools.cache.
+"src/e3j/core/bigotimes.py" = ["B019"]
+"src/e3j/core/convolution.py" = ["B019"]
+"src/e3j/utils/sparse.py" = ["B019"]

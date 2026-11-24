@@ -143,12 +143,12 @@ def sorted_reduce_and_flush(
     # n_chunks: main-loop count -- source axis 1 spans n_chunks*rows_per_chunk edges.
     # keys_per_chunk: sorted keys per chunk = transition-bitmask width.
     rows_per_chunk = accumulator.shape[1]
-    assert (
-        cell_position.shape[0] == rows_per_chunk
-    ), "cell_position must have one row per accumulator sublane row"
-    assert (
-        source.shape[1] % rows_per_chunk == 0
-    ), "source rows must split evenly into chunks"
+    assert cell_position.shape[0] == rows_per_chunk, (
+        "cell_position must have one row per accumulator sublane row"
+    )
+    assert source.shape[1] % rows_per_chunk == 0, (
+        "source rows must split evenly into chunks"
+    )
     n_chunks = source.shape[1] // rows_per_chunk
     keys_per_chunk = rows_per_chunk * edges_per_row
     assert keys_per_chunk <= 32, "transition bitmask is packed into an int32"

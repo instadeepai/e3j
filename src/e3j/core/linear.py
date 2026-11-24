@@ -197,8 +197,7 @@ def check_weights(
     """
     if len(weights) != len(shapes):
         raise ValueError(
-            f"Expected {len(shapes)} weights, one per linear block, "
-            f"got {len(weights)}."
+            f"Expected {len(shapes)} weights, one per linear block, got {len(weights)}."
         )
     for i, (w, shape) in enumerate(zip(weights, shapes, strict=True)):
         if len(w.shape) != len(shape) or any(

@@ -125,25 +125,21 @@ class _TestLinearIndexwise:
 
 
 class TestLinear_1(_TestLinearIndexwise):
-
     out = "2x1e"
     in1 = "2x1e"
 
 
 class TestLinear_012(_TestLinearIndexwise):
-
     out = "4x0e + 4x1o + 4x2e"
     in1 = "2x0e + 3x1o + 4x2e"
 
 
 class TestLinear_012_123(_TestLinearIndexwise):
-
     out = "4x0e + 4x1o + 4x2e + 0x3o"
     in1 = "0x0e + 3x1o + 3x2e + 3x3o"
 
 
 class TestLinear_0246_24(_TestLinearIndexwise):
-
     out = "0e + 2e + 4e + 6e"
     in1 = "0x0e + 8x2e + 16x4e + 0x6e"
 
@@ -156,7 +152,6 @@ class TestLinear_skip(_TestLinearIndexwise):
 
 
 class TestLinearIndexwise(_TestLinearIndexwise):
-
     out = "8x0e + 8x1o + 8x2e"
     in1 = "16x0e + 16x1o + 4x2e"
 
@@ -213,7 +208,6 @@ class _TestLinearIndexwiseTrailing(_TestLinearIndexwise):
 
 
 class TestLinearIndexwiseTrailing(_TestLinearIndexwiseTrailing):
-
     out = "4x0e + 4x1o + 4x2e"
     in1 = "2x0e + 3x1o + 4x2e"
 

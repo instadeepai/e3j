@@ -236,7 +236,9 @@ def test_unreachable_output(source, correlation, out):
     """No power holds an output irrep: a clear error, not a parse failure."""
     core = CoreSymmetricContraction(source, correlation, out, 2, 4, "LEADING_CHANNELS")
     with pytest.raises(ValueError, match="No power of"):
-        core.linear_blocks
+        # Reading the property is the point: it must raise, so the value is
+        # deliberately not used.
+        core.linear_blocks  # noqa: B018
 
 
 class TestSymmetricContractionConfig:

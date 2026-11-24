@@ -141,12 +141,10 @@ class _TestScalarMixing:
 
 
 class TestScalarMixingLeading(_TestScalarMixing):
-
     source = "2x0e + 3x1o + 2x2e"
 
 
 class TestScalarMixingLeading_scalars(_TestScalarMixing):
-
     source = "8x0e"
 
 
@@ -154,13 +152,11 @@ class TestScalarMixingLeading_scalars(_TestScalarMixing):
 
 
 class TestScalarMixingTrailing(_TestScalarMixing):
-
     source = "2x0e + 3x1o + 2x2e"
     layout = "TRAILING_CHANNELS"
 
 
 class TestScalarMixingTrailing_scalars(_TestScalarMixing):
-
     source = "8x0e"
     layout = "TRAILING_CHANNELS"
 
@@ -169,6 +165,5 @@ class TestScalarMixingTrailing_scalars(_TestScalarMixing):
 
 
 class TestScalarMixingE3NN(_TestScalarMixing):
-
     source = "2x0e + 3x1o + 2x2e"
     layout = "E3NN"

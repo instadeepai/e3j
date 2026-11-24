@@ -121,9 +121,9 @@ class _FwdTrailingChannelKernel(FwdKernel):
         dim_leading = (
             self._DIM_LEADING and x.shape[-2] % 8 != 0 and x.shape[-1] % 128 == 0
         )
-        assert (
-            len(x_origin_shape) == 3
-        ), f"x must be (batch, x_dim, channel), got {x.shape}"
+        assert len(x_origin_shape) == 3, (
+            f"x must be (batch, x_dim, channel), got {x.shape}"
+        )
         self._validate_y(x, y)
         num_channels = x.shape[-1]
         original_batch = x.shape[0]
@@ -420,9 +420,9 @@ class _FwdTrailingChannelOuterKernel(_FwdTrailingChannelKernel):
         }
 
     def _validate_y(self, x: jax.Array, y: jax.Array) -> None:
-        assert (
-            len(y.shape) == 2
-        ), f"OUTER mode (y_channel=1) requires 2D y (batch, y_dim), got y={y.shape}"
+        assert len(y.shape) == 2, (
+            f"OUTER mode (y_channel=1) requires 2D y (batch, y_dim), got y={y.shape}"
+        )
 
     def pack_y(
         self, y: jax.Array, n_batch_packed_in_channel: int, packed_batch_size: int
@@ -507,9 +507,9 @@ class _FwdTrailingChannelMapKernel(_FwdTrailingChannelKernel):
         return {yi: y_vmem[yi, :, :] for yi in yis}
 
     def _validate_y(self, x: jax.Array, y: jax.Array) -> None:
-        assert (
-            len(y.shape) == 3 and x.shape[-1] == y.shape[-1]
-        ), f"MAP mode requires 3D y with matching channel, got x={x.shape} y={y.shape}"
+        assert len(y.shape) == 3 and x.shape[-1] == y.shape[-1], (
+            f"MAP mode requires 3D y with matching channel, got x={x.shape} y={y.shape}"
+        )
 
     def pack_y(
         self, y: jax.Array, n_batch_packed_in_channel: int, packed_batch_size: int

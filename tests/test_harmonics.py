@@ -223,28 +223,23 @@ class _TestHarmonics:
 
 
 class TestHarmonicsP(_TestHarmonics):
-
     out = "1o"
 
 
 class TestHarmonicsSP(_TestHarmonics):
-
     out = "0e + 1o"
 
 
 class TestHarmonics5(_TestHarmonics):
-
     out = "0e + 1o + 2e + 3o + 4e + 5o"
 
 
 class TestHarmonics5Component(_TestHarmonics):
-
     out = "0e + 1o + 2e + 3o + 4e + 5o"
     normalization = "component"
 
 
 class TestHarmonics5Norm(_TestHarmonics):
-
     out = "0e + 1o + 2e + 3o + 4e + 5o"
     normalization = "norm"
 

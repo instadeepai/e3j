@@ -308,9 +308,9 @@ class _MessagePassingFwdKernel:
         chunk = num_sublanes
 
         config = params.fwd_config
-        assert (
-            config.assume_receiver_sorted
-        ), "fwd requires receiver-sorted edges; sort outside the kernel otherwise."
+        assert config.assume_receiver_sorted, (
+            "fwd requires receiver-sorted edges; sort outside the kernel otherwise."
+        )
         n_nodes, x_dim, channels = x.shape
         n_edges, y_dim = y.shape
         y = jnp.transpose(y, (1, 0))  # (y_dim, n_edges)

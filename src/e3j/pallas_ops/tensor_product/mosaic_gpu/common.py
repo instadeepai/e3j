@@ -95,8 +95,7 @@ def validate_operands(
     if outer:
         if y.ndim != 2:
             raise ValueError(
-                f"{params.mode} mode expects y of shape (batch, y_dim), "
-                f"got {y.shape}"
+                f"{params.mode} mode expects y of shape (batch, y_dim), got {y.shape}"
             )
     elif y.ndim != 3:
         raise ValueError(

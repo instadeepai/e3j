@@ -365,15 +365,15 @@ def check_inputs(x, w, species, params, plan) -> None:
     assert x.ndim == 3, f"x must be (batch, x_dim, mul), got {x.shape}"
     assert w.ndim == 3, f"w must be (num_species, w_rows, mul), got {w.shape}"
     batch_size, x_dim, mul = x.shape
-    assert (
-        x_dim == params.stage_dims[0]
-    ), f"x lm axis {x_dim} != source dim {params.stage_dims[0]}"
-    assert (
-        w.shape[1] == plan.weight_rows and w.shape[2] == mul
-    ), f"w {w.shape} incompatible with x {x.shape}, {plan.weight_rows} weight rows"
-    assert species.shape == (
-        batch_size,
-    ), f"species {species.shape} must be ({batch_size},)"
+    assert x_dim == params.stage_dims[0], (
+        f"x lm axis {x_dim} != source dim {params.stage_dims[0]}"
+    )
+    assert w.shape[1] == plan.weight_rows and w.shape[2] == mul, (
+        f"w {w.shape} incompatible with x {x.shape}, {plan.weight_rows} weight rows"
+    )
+    assert species.shape == (batch_size,), (
+        f"species {species.shape} must be ({batch_size},)"
+    )
 
 
 def _symmetric_contraction_kernel_mosaic_tpu_fwd(

@@ -124,21 +124,18 @@ class _TestLinear:
 
 
 class TestLinear_1(_TestLinear):
-
     out = "2x1e"
     in1 = "2x1e"
     batch_size = 32
 
 
 class TestLinear_012(_TestLinear):
-
     out = "4x0e + 4x1o + 4x2e"
     in1 = "2x0e + 3x1o + 4x2e"
     batch_size = 32
 
 
 class TestLinear_012_1234(_TestLinear):
-
     out = "4x0e + 4x1o + 4x2e"
     in1 = "3x1o + 3x2e + 3x3o + 3x4e"
     batch_size = 32
@@ -146,7 +143,6 @@ class TestLinear_012_1234(_TestLinear):
 
 @pytest.mark.xfail
 class TestLinear_224_24(_TestLinear):
-
     out = "0e + 2e + 2e + 4e"
     in1 = "2x2e + 4e"
     batch_size = 32
@@ -154,7 +150,6 @@ class TestLinear_224_24(_TestLinear):
 
 @pytest.mark.xfail
 class TestLinear_21_12(_TestLinear):
-
     out = "8x2e + 8x1o"
     in1 = "8x1o + 8x2e"
     batch_size = 32

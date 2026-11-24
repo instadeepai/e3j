@@ -28,7 +28,6 @@ from e3j.utils.options import TensorProduct
 
 
 class _TestPowerExpansion:
-
     source: str
     exponent: int
     keep_ir_out: str | None
@@ -99,7 +98,6 @@ class _TestPowerExpansion:
 
 
 class TestPowerExpansionSPD2SPD(_TestPowerExpansion):
-
     source = "0e + 1o + 2e"
     exponent = 2
     keep_ir_out = "0e + 1o + 2e"
@@ -108,7 +106,6 @@ class TestPowerExpansionSPD2SPD(_TestPowerExpansion):
 
 @pytest.mark.e3j_ops
 class TestPowerExpansionTrailing(_TestPowerExpansion):
-
     source = "0e + 1o + 2e"
     exponent = 2
     keep_ir_out = "0e + 1o + 2e"
@@ -117,7 +114,6 @@ class TestPowerExpansionTrailing(_TestPowerExpansion):
 
 
 class TestPowerExpansionSP2SPLmax(_TestPowerExpansion):
-
     source = "0e + 1o"
     exponent = 2
     keep_ir_out = None
