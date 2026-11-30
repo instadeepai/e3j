@@ -20,11 +20,14 @@ rules: custom VJP (incl. double-backward for force training), custom vmap, and
 shard_map-based data parallelism over the device mesh.
 """
 
+from typing import Any
+
 import jax
 import jax.numpy as jnp
 import numpy as np
 from jax.sharding import PartitionSpec
 
+from e3j.pallas_ops import require_pallas
 from e3j.pallas_ops.convolution.mosaic_tpu.bwd import (
     _message_passing_kernel_mosaic_tpu_bwd as _bwd_impl,
 )
@@ -41,7 +44,7 @@ from e3j.pallas_ops.convolution.mosaic_tpu.params import (
 # --------------------------------------------------------------------------- #
 
 
-def _active_mesh_axes() -> tuple[object, tuple[str, ...]]:
+def _active_mesh_axes() -> tuple[jax.sharding.AbstractMesh | None, tuple[str, ...]]:
     mesh = jax.sharding.get_abstract_mesh()
     return mesh, tuple(getattr(mesh, "axis_names", ()) or ())
 
@@ -51,7 +54,8 @@ def _batch_partition_spec(ndim: int, axes: tuple[str, ...]) -> PartitionSpec:
     return PartitionSpec(axes if len(axes) > 1 else axes[0], *([None] * (ndim - 1)))
 
 
-def _num_shards(mesh, axes: tuple[str, ...]) -> int:
+def _num_shards(mesh: jax.sharding.AbstractMesh | None, axes: tuple[str, ...]) -> int:
+    assert mesh is not None, "axis names come from the mesh"
     n = 1
     for name in axes:
         n *= mesh.shape[name]
@@ -66,10 +70,13 @@ def _assert_graphs_divide_shards(axis_size: int) -> None:
     )
 
 
-def _shard_index(mesh, axes: tuple[str, ...]) -> jax.Array:
+def _shard_index(
+    mesh: jax.sharding.AbstractMesh | None, axes: tuple[str, ...]
+) -> jax.Array | int:
     """Row-major linear index of this shard along the sharded (graph batch) axis,
     matching how `_batch_partition_spec` flattens `axes` onto the leading dim."""
-    idx = 0
+    assert mesh is not None, "axis names come from the mesh"
+    idx: jax.Array | int = 0
     for name in axes:
         idx = idx * mesh.shape[name] + jax.lax.axis_index(name)
     return idx
@@ -103,7 +110,7 @@ def _run_kernel_data_parallel(
         out_specs = out_specs[0]
 
     def _sharded_op(*shard_arrays):
-        shard_operands = [None] * len(arrays)
+        shard_operands: list[Any] = [None] * len(arrays)
         for argnum, shard_array in zip(supplied_argnums, shard_arrays):
             shard_operands[argnum] = shard_array
         if edge_argnums:
@@ -158,7 +165,9 @@ def _fwd_vmappable(x, y, s, senders, receivers, params, edge_is_real=None):
             _merge_leading_into_batch(a) if a is not None else None for a in args
         )
         z = _run_kernel_data_parallel(
-            lambda *a: _fwd_vmappable(*a[:5], params, a[5]),
+            lambda x, y, s, senders, receivers, is_real: _fwd_vmappable(
+                x, y, s, senders, receivers, params, is_real
+            ),
             merged,
             (3,),
             edge_argnums=(3, 4),
@@ -187,7 +196,9 @@ def _bwd_vmappable(x, y, s, senders, receivers, dm, params, edge_is_real=None):
             _merge_leading_into_batch(a) if a is not None else None for a in args
         )
         dx, dy, ds = _run_kernel_data_parallel(
-            lambda *a: _bwd_vmappable(*a[:6], params, a[6]),
+            lambda x, y, s, senders, receivers, dm, is_real: _bwd_vmappable(
+                x, y, s, senders, receivers, dm, params, is_real
+            ),
             merged,
             (3, 2, 3),
             edge_argnums=(3, 4),
@@ -217,6 +228,7 @@ def convolution_mosaic_tpu(
     edge_is_real: jax.Array | None = None,
 ) -> jax.Array:
     """Set `has_dummy_edges` when endpoints may carry the `DUMMY_INDEX` sentinel."""
+    require_pallas()
     n_nodes = x.shape[0]
     if has_dummy_edges:
         x, senders, receivers, edge_is_real = route_dummy_edges(x, senders, receivers)

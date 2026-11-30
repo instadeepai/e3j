@@ -77,9 +77,31 @@ class Config(YamlConfig):
     convolution: Convolution = Convolution.UNFUSED
     debug_level: int = 0
 
-    def __post_init__(self):
-        for key in self.fields():
-            object.__setattr__(self, key, _cast(key, getattr(self, key)))
+    # Spelled out rather than generated: the fields hold the enum members,
+    # while `__init__` also takes their string names (see `_cast`). A generated
+    # `__init__` would inherit the enum-only field annotations.
+    def __init__(
+        self,
+        layout: Layout | str = Layout.TRAILING_CHANNELS,
+        tensor_product: TensorProduct | str = TensorProduct.UNFUSED,
+        symmetric_contraction: SymmetricContraction
+        | str = SymmetricContraction.UNFUSED,
+        aggregation: Aggregation | str = Aggregation.SCATTER,
+        convolution: Convolution | str = Convolution.UNFUSED,
+        debug_level: int | str = 0,
+    ):
+        object.__setattr__(self, "layout", _cast("layout", layout))
+        object.__setattr__(
+            self, "tensor_product", _cast("tensor_product", tensor_product)
+        )
+        object.__setattr__(
+            self,
+            "symmetric_contraction",
+            _cast("symmetric_contraction", symmetric_contraction),
+        )
+        object.__setattr__(self, "aggregation", _cast("aggregation", aggregation))
+        object.__setattr__(self, "convolution", _cast("convolution", convolution))
+        object.__setattr__(self, "debug_level", _cast("debug_level", debug_level))
 
 
 def _cast(key: str, value):
@@ -120,7 +142,8 @@ class config(Config):
             ...
     """
 
-    _state: type["config"] = None
+    # Holds the singleton *instance*, not the class.
+    _state: "config | None" = None
 
     __hash__ = None  # mutable
 
@@ -180,7 +203,9 @@ class config(Config):
     def fields(cls):
         return Config.__annotations__
 
-    def __setattr__(self, key, value):
+    # `Config` is a frozen dataclass, so its `__setattr__` is final; this
+    # subclass deliberately overrides it to validate keys and cast values.
+    def __setattr__(self, key, value):  # pyrefly: ignore[bad-override]
         fields = self.fields()
         if not key in fields:
             raise ValueError(

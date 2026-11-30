@@ -24,7 +24,9 @@ from jax.ffi import ffi_call
 
 
 @partial(custom_vjp)
-def scatter_add_1(indices: Array, values: Array, out: Array) -> Array:
+def scatter_add_1(
+    indices: Array | np.ndarray, values: Array | np.ndarray, out: Array
+) -> Array:
     """Scatter add operation optimised to use in warp sum reductions.
 
     Semantics are identical to:

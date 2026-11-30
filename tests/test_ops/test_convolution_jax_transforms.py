@@ -429,6 +429,7 @@ def test_vmap_fwd_convolution_multi_devices():
     ).compile()
 
     hlo = compiled.as_text()
+    assert hlo is not None
 
     # The batch (4) is sharded over 2 devices and the custom_vmap rule folds the
     # 2 per-shard elements into the kernel row axis: node arrays get 2 * 4 = 8
@@ -501,6 +502,7 @@ def test_vmap_grad_convolution_multi_devices():
     ).compile()
 
     hlo = compiled.as_text()
+    assert hlo is not None
 
     # Same shard/batch folding as the forward test; see its dimension legend.
     # The adjacency is sharded COO edge-wise (sender/receiver 24 each), and the
@@ -598,9 +600,11 @@ def test_vmap_grad_convolution_multi_devices_numerical():
     )
 
     def loss(x, y, s, sender, receiver):
-        z = jax.vmap(lambda *a: convolution(coef, *a, params))(
-            x, y, s, sender, receiver
-        )
+        z = jax.vmap(
+            lambda x, y, s, sender, receiver: convolution(
+                coef, x, y, s, sender, receiver, params
+            )
+        )(x, y, s, sender, receiver)
         return jnp.sum(z**2)
 
     grad_fn = jax.grad(loss, argnums=(0, 1, 2))

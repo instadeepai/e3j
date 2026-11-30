@@ -32,7 +32,7 @@ from e3j.pallas_ops.tensor_product import (
     tensor_product_pallas_mosaic_gpu,
     tensor_product_pallas_mosaic_tpu,
 )
-from e3j.spaces import O3Space
+from e3j.spaces import O3Space, O3SpaceLike
 from e3j.utils import cache, options
 from e3j.utils.options import Layout
 from e3j.utils.sparse import SparseCOO, SparseMixin, sparse_coo
@@ -79,8 +79,8 @@ class TensorProduct(SparseMixin):
 
     def __init__(
         self,
-        source: tuple[O3Space, O3Space] | tuple[str, str],
-        target: O3Space | str | None,
+        source: tuple[O3SpaceLike, O3SpaceLike],
+        target: O3SpaceLike | None,
         coef: Optional[SparseCOO] = None,
         sort: bool = True,
         config: utils.Config | None = None,
@@ -134,7 +134,7 @@ class TensorProduct(SparseMixin):
 
         if len(source) != 2:
             raise TypeError("TensorProduct expects a binary tuple as source argument.")
-        self.source = tuple(O3Space(src_i) for src_i in source)
+        self.source = (O3Space(source[0]), O3Space(source[1]))
 
         if target is None:
             # infer total target from CG rules
@@ -338,8 +338,8 @@ class TensorProduct(SparseMixin):
             mode=self.mode,
         )
         # Pack coefficients as opaque `idx_t` vector.
-        coef = Coef(val, idx, val_dtype=val_dtype, idx_dtype=idx.dtype).pack()
-        return tensor_product(coef, x, y, params)
+        packed = Coef(val, idx, val_dtype=val_dtype, idx_dtype=idx.dtype).pack()
+        return tensor_product(packed, x, y, params)
 
     def _mtpu_params(self, coef: SparseCOO | None = None):
         """Build Pallas Mosaic TPU kernel parameters from this tensor product.

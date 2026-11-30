@@ -72,6 +72,7 @@ def _symmetric_contraction_kernel_mosaic_tpu_bwd(
 
         def emit_dw(block, mo, j, value):
             if value is not None:
+                assert dw_rows is not None, "only passed when `with_dw`"
                 dw_rows[block.weight_row + mo * block.columns + j] = value
 
         dx = emit_row_bwd(
@@ -84,6 +85,7 @@ def _symmetric_contraction_kernel_mosaic_tpu_bwd(
         )
         outs = [[dx.get(k, zero) for k in range(x_dim)]]
         if with_dw:
+            assert dw_rows is not None, "allocated above under the same flag"
             outs.append(dw_rows)
         return outs
 

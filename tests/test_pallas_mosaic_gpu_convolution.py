@@ -118,7 +118,7 @@ def make_inputs(
     if degrees is None:
         degrees = np.full(n_nodes, 3, np.int32)
     receivers = np.repeat(np.arange(n_nodes, dtype=np.int32), degrees)
-    n_edges = int(receivers.size)
+    n_edges = receivers.size
     senders = rng.integers(0, n_nodes, n_edges, dtype=np.int32)
     x_dim, y_dim = (src.dim for src in conv._otimes.source)
     return (
@@ -310,9 +310,11 @@ def test_forward_is_independent_of_pipeline_depth():
                 pipeline_depth=depth
             ),
         )
-        got = jax.jit(lambda *a, p=params: _convolution_kernel_mosaic_gpu_fwd(*a, p))(
-            node, edge, scalars, senders, receivers
-        )
+        got = jax.jit(
+            lambda n, e, s, sn, r, p=params: _convolution_kernel_mosaic_gpu_fwd(
+                n, e, s, sn, r, p
+            )
+        )(node, edge, scalars, senders, receivers)
         np.testing.assert_allclose(
             np.asarray(got),
             np.asarray(expected),
@@ -663,7 +665,7 @@ def test_backward_grouping_is_free_of_the_edge_order(
     expected = jax.jit(pullback)(cotangent)
 
     params = bwd_kernel_params(conv, ordering, grouping)
-    got = jax.jit(lambda *a: bwd_kernel(*a, params))(
+    got = jax.jit(lambda n, e, s, sn, r, ct: bwd_kernel(n, e, s, sn, r, ct, params))(
         node, edge, scalars, senders, receivers, cotangent
     )
 
@@ -726,7 +728,7 @@ def test_receiver_grouped_forward_on_an_asymmetric_sender_sorted_graph(
     params = fwd_kernel_params(
         conv, conv.graph_ordering, options.GraphOrdering.RECEIVER
     )
-    got = jax.jit(lambda *a: fwd_kernel(*a, params))(
+    got = jax.jit(lambda n, e, s, sn, r: fwd_kernel(n, e, s, sn, r, params))(
         node, edge, scalars, senders, receivers
     )
 
@@ -737,7 +739,7 @@ def test_receiver_grouped_forward_on_an_asymmetric_sender_sorted_graph(
 
     # The grouping is doing real work: the symmetry-assuming default disagrees.
     default = fwd_kernel_params(conv, conv.graph_ordering, None)
-    unsigned = jax.jit(lambda *a: fwd_kernel(*a, default))(
+    unsigned = jax.jit(lambda n, e, s, sn, r: fwd_kernel(n, e, s, sn, r, default))(
         node, edge, scalars, senders, receivers
     )
     assert relative_error(unsigned, expected) > RTOL
@@ -764,7 +766,7 @@ def test_sender_grouped_forward_on_a_receiver_sorted_graph(x_ir, y_ir, o_ir, cha
 
     expected = conv._unfused_eval(node, edge, scalars, senders, receivers)
     params = fwd_kernel_params(conv, conv.graph_ordering, options.GraphOrdering.SENDER)
-    got = jax.jit(lambda *a: fwd_kernel(*a, params))(
+    got = jax.jit(lambda n, e, s, sn, r: fwd_kernel(n, e, s, sn, r, params))(
         node, edge, scalars, senders, receivers
     )
 
@@ -940,9 +942,11 @@ def _fwd_with_channel_block(
             channel_block=channel_block
         ),
     )
-    return jax.jit(lambda *a: _convolution_kernel_mosaic_gpu_fwd(*a, params))(
-        node, edge, scalars, senders, receivers
-    )
+    return jax.jit(
+        lambda n, e, s, sn, r: _convolution_kernel_mosaic_gpu_fwd(
+            n, e, s, sn, r, params
+        )
+    )(node, edge, scalars, senders, receivers)
 
 
 @pytest.mark.parametrize("channels, channel_block", [(128, 128), (256, 128)])
@@ -1056,8 +1060,8 @@ def _bwd_with_channel_block(
         ),
     )
     return jax.jit(
-        lambda *a: _convolution_kernel_mosaic_gpu_bwd(
-            *a, senders, receivers, cotangent, params
+        lambda n, e, s: _convolution_kernel_mosaic_gpu_bwd(
+            n, e, s, senders, receivers, cotangent, params
         )
     )(node, edge, scalars)
 
@@ -1499,7 +1503,7 @@ def test_padding_edges_get_zero_cotangents(grouping, num_padding):
     params = bwd_params(conv, grouping)
     degrees = np.array([0, 5, 1, 0, 2, 7, 0, 3], np.int32)
     real = make_inputs(conv, degrees.size, 128, degrees=degrees, seed=13)
-    n_real = int(real[1].shape[0])
+    n_real = real[1].shape[0]
     padded = pad_with_dummy_edges(real, num_padding)
     cotangent = jnp.asarray(
         np.random.default_rng(14).standard_normal(
@@ -1510,8 +1514,8 @@ def test_padding_edges_get_zero_cotangents(grouping, num_padding):
     def backward(operands):
         node, edge, scalars, senders, receivers = operands
         return jax.jit(
-            lambda *a: _convolution_kernel_mosaic_gpu_bwd(
-                *a, senders, receivers, cotangent, params
+            lambda n, e, s: _convolution_kernel_mosaic_gpu_bwd(
+                n, e, s, senders, receivers, cotangent, params
             )
         )(node, edge, scalars)
 
@@ -1550,7 +1554,7 @@ def test_empty_edge_range_ignores_non_finite_padding(ordering):
         pairs = [(1, 2), (1, 4), (2, 5), (4, 5), (5, 6), (6, 7), (1, 7)]
         real = make_symmetric_inputs(conv, 10, 128, pairs=pairs, seed=31)
     node, edge, scalars, senders, receivers = pad_with_dummy_edges(real, 4)
-    n_real = int(real[1].shape[0])
+    n_real = real[1].shape[0]
     edge = edge.at[n_real:].set(jnp.nan)
     scalars = scalars.at[n_real:].set(jnp.inf)
 

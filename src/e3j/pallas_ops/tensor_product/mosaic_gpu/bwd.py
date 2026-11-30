@@ -70,6 +70,7 @@ def _tensor_product_kernel_mosaic_gpu_bwd(
     and keeps the result deterministic.
     """
     config = params.bwd_config
+    assert config is not None, "params.__post_init__ defaults bwd_config"
     shapes = validate_operands(x, y, params)
     if ct_z.shape != (shapes.batch, shapes.z_dim, shapes.channels):
         raise ValueError(
@@ -146,9 +147,11 @@ def _tensor_product_kernel_mosaic_gpu_bwd(
                 ct_row = plgpu.load(ct_smem.at[zi], layout=row_layout)
                 for xi, paths in xi_paths.get(zi, ()):
                     weight = sum_terms(value * y_values[yi] for yi, value in paths)
+                    assert weight is not None, "a (zi, xi) group has one path at least"
                     dx[xi] = add_term(dx[xi], weight * ct_row)
                 for yi, paths in yi_paths.get(zi, ()):
                     weighted_x = sum_terms(value * x_rows[xi] for xi, value in paths)
+                    assert weighted_x is not None, "a (zi, yi) group has one path"
                     dy[yi] = add_term(dy[yi], weighted_x * ct_row)
 
             for xi in range(x_dim):

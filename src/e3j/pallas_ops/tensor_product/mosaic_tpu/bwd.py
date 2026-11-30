@@ -17,7 +17,10 @@
 Supports the TRAILING_CHANNELS layout (MAP and OUTER modes).
 """
 
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING
 
 import jax
 import jax.numpy as jnp
@@ -38,6 +41,14 @@ from e3j.pallas_ops.utils.mosaic_tpu import (
     select_batch_block_size,
 )
 from e3j.utils import options
+
+if TYPE_CHECKING:
+    # The class Pallas actually passes for a ref, and only used in annotations:
+    # `jax.experimental.hijax` exports it from jax 0.8.3 on, while a base
+    # install may be older, so importing it here would make `import e3j` need
+    # the `pallas` extra. See `e3j.pallas_ops.require_pallas` for the runtime
+    # gate.
+    from jax.experimental.hijax import TransformedRef
 
 
 class BwdKernel(ABC):
@@ -284,7 +295,6 @@ class _BwdTrailingChannelKernel(BwdKernel):
                         pre_broadcast_y = {yi: y_scratch[yi, rs, :] for yi in yis}
                     elif dim_leading:
                         y_sub = self._batch_rows_dim_leading(y_vmem, rs)
-                        dy_sub = self._batch_rows_dim_leading(dy_vmem, rs)
                         pre_broadcast_y = self._load_y_dim_leading(
                             y_sub, yis, sub_rows, num_channels_padded
                         )
@@ -308,13 +318,20 @@ class _BwdTrailingChannelKernel(BwdKernel):
                         if staged:
                             dy_scratch[yi, rs, :] = dy_acc[yi]
                         elif dim_leading:
-                            self._store_dy_dim_leading(dy_sub, yi, dy_acc[yi])
+                            self._store_dy_dim_leading(
+                                self._batch_rows_dim_leading(dy_vmem, rs),
+                                yi,
+                                dy_acc[yi],
+                            )
                         else:
                             self.write_dy(dy_vmem.at[rs], yi, dy_acc[yi], 1)
                     return carry
 
                 jax.lax.fori_loop(0, batch_block_size // sub_rows, sub_tile, 0)
                 if staged:
+                    # Re-bound here: it is assigned in the `staged` branch above
+                    # too, but that is a different branch of the trace.
+                    _, dy_scratch = scratch
                     for yi in range(y_dim):
                         self.write_dy(
                             dy_vmem, yi, dy_scratch[yi], n_batch_packed_in_channel
@@ -530,6 +547,54 @@ class _BwdTrailingChannelKernel(BwdKernel):
     ) -> jax.Array:
         """Trim/unpack the raw dy buffer back to the user-facing shape."""
 
+    # The `_dim_leading` hooks: `__call__` reaches them only when its
+    # `dim_leading` layout applies, which each subclass opts into via
+    # `_DIM_LEADING`.
+
+    @abstractmethod
+    def _orient_y_dim_leading(self, y: jax.Array) -> jax.Array:
+        """Lay `y` out as `(y_dim, batch[, channel])`, padded for the kernel."""
+
+    @abstractmethod
+    def _batch_rows_dim_leading(
+        self, ref: TransformedRef, rows: pl.Slice
+    ) -> TransformedRef:
+        """The `rows` batch slice of a dim-leading `y`/`dy` ref."""
+
+    @abstractmethod
+    def _dy_kernel_shape_dim_leading(
+        self, y: jax.Array, kernel_batch: int
+    ) -> tuple[int, ...]:
+        """Full HBM shape of `dy` in the dim-leading layout."""
+
+    @abstractmethod
+    def _y_blockspec_dim_leading(
+        self, y: jax.Array, batch_block_size: int, channels: int
+    ) -> pl.BlockSpec:
+        """Per-tile `BlockSpec` for a dim-leading `y`."""
+
+    @abstractmethod
+    def _load_y_dim_leading(
+        self,
+        y_vmem: TransformedRef,
+        yis: frozenset[int],
+        batch_block_size: int,
+        channels: int,
+    ) -> dict[int, jax.Array]:
+        """Materialize a `yi -> (batch_block_size, channels)` operand per used y."""
+
+    @abstractmethod
+    def _store_dy_dim_leading(
+        self, dy_vmem: TransformedRef, yi: int, dy_acc: jax.Array
+    ) -> None:
+        """Store the accumulated `dy_acc` for component `yi` in a dim-leading ref."""
+
+    @abstractmethod
+    def _finalize_dy_dim_leading(
+        self, dy: jax.Array, y_dim: int, num_channels: int, batch: int
+    ) -> jax.Array:
+        """Trim the dim-leading `dy` buffer back to the user-facing shape."""
+
 
 class _BwdTrailingChannelOuterKernel(_BwdTrailingChannelKernel):
     """OUTER (y_channel=1): y is (batch, y_dim); dy reduced over the channel axis."""
@@ -539,7 +604,9 @@ class _BwdTrailingChannelOuterKernel(_BwdTrailingChannelKernel):
     def _orient_y_dim_leading(self, y: jax.Array) -> jax.Array:
         return pad_for_tpu(y)
 
-    def _batch_rows_dim_leading(self, ref: jax.Array, rows: pl.Slice) -> jax.Array:
+    def _batch_rows_dim_leading(
+        self, ref: TransformedRef, rows: pl.Slice
+    ) -> TransformedRef:
         return ref.at[rows]
 
     def _dy_kernel_shape_dim_leading(
@@ -556,7 +623,7 @@ class _BwdTrailingChannelOuterKernel(_BwdTrailingChannelKernel):
 
     def _load_y_dim_leading(
         self,
-        y_vmem: jax.Array,
+        y_vmem: TransformedRef,
         yis: frozenset[int],
         batch_block_size: int,
         channels: int,
@@ -567,7 +634,7 @@ class _BwdTrailingChannelOuterKernel(_BwdTrailingChannelKernel):
         }
 
     def _store_dy_dim_leading(
-        self, dy_vmem: jax.Array, yi: int, dy_acc: jax.Array
+        self, dy_vmem: TransformedRef, yi: int, dy_acc: jax.Array
     ) -> None:
         dy_vmem[:, yi] = jnp.sum(dy_acc, axis=-1).astype(dy_vmem.dtype)
 
@@ -703,7 +770,9 @@ class _BwdTrailingChannelMapKernel(_BwdTrailingChannelKernel):
     def _orient_y_dim_leading(self, y: jax.Array) -> jax.Array:
         return pad_for_tpu(jnp.transpose(y, (1, 0, 2)))
 
-    def _batch_rows_dim_leading(self, ref: jax.Array, rows: pl.Slice) -> jax.Array:
+    def _batch_rows_dim_leading(
+        self, ref: TransformedRef, rows: pl.Slice
+    ) -> TransformedRef:
         return ref.at[:, rows]
 
     def _dy_kernel_shape_dim_leading(
@@ -721,7 +790,7 @@ class _BwdTrailingChannelMapKernel(_BwdTrailingChannelKernel):
 
     def _load_y_dim_leading(
         self,
-        y_vmem: jax.Array,
+        y_vmem: TransformedRef,
         yis: frozenset[int],
         batch_block_size: int,
         channels: int,
@@ -729,7 +798,7 @@ class _BwdTrailingChannelMapKernel(_BwdTrailingChannelKernel):
         return {yi: y_vmem[yi, :, :] for yi in yis}
 
     def _store_dy_dim_leading(
-        self, dy_vmem: jax.Array, yi: int, dy_acc: jax.Array
+        self, dy_vmem: TransformedRef, yi: int, dy_acc: jax.Array
     ) -> None:
         dy_vmem[yi, :, :] = dy_acc.astype(dy_vmem.dtype)
 
@@ -816,6 +885,8 @@ def _tensor_product_kernel_mosaic_tpu_bwd(
     }
     if params.layout == options.Layout.TRAILING_CHANNELS and params.mode in kernels:
         multiple = MIN_BATCH_BLOCK_SIZE * pltpu.get_tpu_info().num_cores
-        dx, dy = kernels[params.mode]()(*pad_batch((x, y, dz), multiple), params)
-        return dx[: x.shape[0]], dy[: x.shape[0]]
+        n = x.shape[0]
+        x, y, dz = pad_batch((x, y, dz), multiple)
+        dx, dy = kernels[params.mode]()(x, y, dz, params)
+        return dx[:n], dy[:n]
     raise NotImplementedError(f"Mosaic TPU TP bwd unsupported for {params}")

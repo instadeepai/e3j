@@ -14,7 +14,7 @@
 
 import os
 from enum import Enum
-from typing import Any
+from typing import Any, Self
 
 import yaml
 
@@ -48,14 +48,14 @@ class YamlConfig:
             return yaml.dump(self.to_dict())
 
     @classmethod
-    def from_yaml(cls, path: os.PathLike | str) -> type["YamlConfig"]:
+    def from_yaml(cls, path: os.PathLike | str) -> Self:
         with open(path, "r") as stream:
             dct = yaml.load(stream, yaml.FullLoader)
         return cls(**dct)
 
     @classmethod
-    def options(cls):
-        out = {}
+    def options(cls) -> dict[str, Any]:
+        out: dict[str, Any] = {}
         for key, key_t in cls.fields().items():
             if issubclass(key_t, Enum):
                 out[key] = " | ".join(key_t.__members__.keys())

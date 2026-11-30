@@ -272,16 +272,18 @@ def test_backward_regressions(out, mode, batch_size, channels):
     testing.assert_allclose(dy, dy_ref, rtol=RTOL, atol=ATOL)
 
 
+# 1001 is not a multiple of 8, so it is padded on every chip and must be trimmed.
+@pytest.mark.parametrize("batch", [1000, 1001])
 @pytest.mark.parametrize("mode", [options.MixingMode.OUTER, options.MixingMode.MAP])
-def test_unaligned_batch_matches_reference(mode):
+def test_unaligned_batch_matches_reference(mode, batch):
     """A batch that is not a multiple of 8 once picked 4-row blocks, which
     libtpu >= 0.0.42 computes wrongly above 128 channels."""
     params = _build_params(L3, L3, L3, mode)
     outer = mode == options.MixingMode.OUTER
     inputs = _inputs_trailing_outer if outer else _inputs_trailing_map
     reference = _reference_trailing_outer if outer else _reference_trailing_map
-    x, y = inputs(params, 1000, 192)
-    do = jax.random.normal(jax.random.key(1), (1000, params.z_space.dim, 192))
+    x, y = inputs(params, batch, 192)
+    do = jax.random.normal(jax.random.key(1), (batch, params.z_space.dim, 192))
 
     fn = lambda x, y: tensor_product_pallas_mosaic_tpu(x, y, params)  # noqa: E731
     z = jax.jit(fn)(x, y)

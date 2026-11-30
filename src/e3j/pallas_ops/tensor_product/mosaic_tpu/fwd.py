@@ -14,8 +14,11 @@
 
 """Forward pass of the tensor product using Pallas Mosaic TPU."""
 
+from __future__ import annotations
+
 import math
 from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING
 
 import jax
 import jax.numpy as jnp
@@ -36,6 +39,14 @@ from e3j.pallas_ops.utils.mosaic_tpu import (
 )
 from e3j.pallas_ops.utils.named_scope import named_scope
 from e3j.utils import options
+
+if TYPE_CHECKING:
+    # The class Pallas actually passes for a ref, and only used in annotations:
+    # `jax.experimental.hijax` exports it from jax 0.8.3 on, while a base
+    # install may be older, so importing it here would make `import e3j` need
+    # the `pallas` extra. See `e3j.pallas_ops.require_pallas` for the runtime
+    # gate.
+    from jax.experimental.hijax import TransformedRef
 
 # Empirical safety factor for the register-spill VMEM cost of each unrolled
 # CG contribution in the kernel body; see `_vmem_bytes_per_batch_element`.
@@ -391,6 +402,30 @@ class _FwdTrailingChannelKernel(FwdKernel):
         (`n_batch_packed_in_channel == 1` when off).
         """
 
+    # The `_dim_leading` hooks: `__call__` reaches them only when its
+    # `dim_leading` layout applies, which each subclass opts into via
+    # `_DIM_LEADING`.
+
+    @abstractmethod
+    def _orient_y_dim_leading(self, y: jax.Array) -> jax.Array:
+        """Lay `y` out as `(y_dim, batch[, channel])`, padded for the kernel."""
+
+    @abstractmethod
+    def _y_blockspec_dim_leading(
+        self, y: jax.Array, batch_block_size: int, channels: int
+    ) -> pl.BlockSpec:
+        """Per-tile `BlockSpec` for a dim-leading `y`."""
+
+    @abstractmethod
+    def _load_y_dim_leading(
+        self,
+        y_vmem: TransformedRef,
+        yis: frozenset[int],
+        batch_block_size: int,
+        channels: int,
+    ) -> dict[int, jax.Array]:
+        """Materialize a `yi -> (batch_block_size, channels)` operand per used y."""
+
 
 class _FwdTrailingChannelOuterKernel(_FwdTrailingChannelKernel):
     """OUTER (y_channel=1): y is (batch, y_dim); broadcasts over x's channel axis."""
@@ -409,7 +444,7 @@ class _FwdTrailingChannelOuterKernel(_FwdTrailingChannelKernel):
 
     def _load_y_dim_leading(
         self,
-        y_vmem: jax.Array,
+        y_vmem: TransformedRef,
         yis: frozenset[int],
         batch_block_size: int,
         channels: int,
@@ -499,7 +534,7 @@ class _FwdTrailingChannelMapKernel(_FwdTrailingChannelKernel):
 
     def _load_y_dim_leading(
         self,
-        y_vmem: jax.Array,
+        y_vmem: TransformedRef,
         yis: frozenset[int],
         batch_block_size: int,
         channels: int,
@@ -548,6 +583,8 @@ def _tensor_product_kernel_mosaic_tpu_fwd(
     }
     if params.layout == options.Layout.TRAILING_CHANNELS and params.mode in kernels:
         multiple = MIN_BATCH_BLOCK_SIZE * pltpu.get_tpu_info().num_cores
-        z = kernels[params.mode]()(*pad_batch((x, y), multiple), params)
-        return z[: x.shape[0]]
+        n = x.shape[0]
+        x, y = pad_batch((x, y), multiple)
+        z = kernels[params.mode]()(x, y, params)
+        return z[:n]
     raise NotImplementedError(f"Mosaic TPU TP fwd: unsupported params {params}")

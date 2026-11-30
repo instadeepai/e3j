@@ -338,11 +338,13 @@ def launch(
         ),
         name=name,
     )(species, species, w, *inputs)
+    dw: jax.Array | None = None
     if with_dw:
         *out, dw = out
     # Trim the padding.
     out = [o[:batch, :, :mul] for o in out]
     if with_dw:
+        assert dw is not None, "unpacked above under the same flag"
         out.append(jnp.sum(dw, axis=0)[:, :w_rows_unpadded, :mul])
     return out
 

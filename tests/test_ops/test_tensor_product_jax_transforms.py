@@ -15,6 +15,7 @@
 """JAX integration tests for tensor_product: jit, vmap, sharding, AD."""
 
 import re
+from collections.abc import Callable
 
 import jax
 import jax.numpy as jnp
@@ -81,7 +82,7 @@ def generate_tp_data(
 
 def tensor_product_reference(
     idx, coef, x, y, num_out, mode="OUTER", layout="LEADING_CHANNELS"
-):
+) -> Array:
     """Reference tensor_product implementation."""
 
     if layout == "TRAILING_CHANNELS":
@@ -114,6 +115,9 @@ def tensor_product_reference(
             shape_out = (n_rows, y.shape[1], num_out)
             x = x[:, None]
 
+        else:
+            raise ValueError("OUTER mode supports at most one channel axis")
+
         out = jnp.zeros(shape_out, dtype=x.dtype)
         cxy = coef * x[..., idx[1]] * y[..., idx[2]]
         return out.at[..., idx[0]].add(cxy)
@@ -125,6 +129,8 @@ def tensor_product_reference(
         cxy = coef * x[..., idx[1]] * y[..., idx[2]]
         sum_cxy = jnp.sum(cxy, axis=-2)
         return out.at[..., idx[0]].add(sum_cxy)
+
+    raise ValueError(f"Unknown tensor product mode {mode!r}")
 
 
 def test_forward_tensor_product():
@@ -138,7 +144,7 @@ def test_forward_tensor_product():
 
 def test_forward_tensor_product_inner():
     """Check forward pass."""
-    num_out, idx, val, x, y = generate_tp_data(channels=[NUM_CHANNELS] * 2)
+    num_out, idx, val, x, y = generate_tp_data(channels=(NUM_CHANNELS, NUM_CHANNELS))
     params = Params(num_out=num_out, mode="INNER")
     expect = tensor_product_reference(idx, val, x, y, num_out, mode="INNER")
     result = tensor_product(pack_coef(val, idx), x, y, params)
@@ -250,6 +256,7 @@ def test_vmap_fwd_tensor_product_multi_devices():
         jax.core.ShapedArray((128, *y.shape), y.dtype),
     ).compile()
     tp_compiled_string = tp_compiled.as_text()
+    assert tp_compiled_string is not None
 
     # What we expect to see in the HLO on each shard:
     #   - The vmapped batch dimension (size 128) is sharded over 2 devices,
@@ -332,6 +339,7 @@ def test_vmap_grad_tensor_product_multi_devices():
     ).compile()  # Check that it compiles without error
 
     compiled_fn_string = compiled_fn.as_text()
+    assert compiled_fn_string is not None
 
     # Same shard / batch reasoning as the forward test
     # (`test_vmap_fwd_tensor_product_multi_devices`); see the dimension
@@ -424,7 +432,7 @@ def test_backward2_tensor_product():
     def prod_ref(x, y):
         return jnp.sum(tensor_product_reference(idx, val, x, y, num_out=num_out))
 
-    def force_grads(prod: callable) -> callable:
+    def force_grads(prod: Callable[..., Array]) -> Callable[..., Array]:
         force_norm_x = lambda x, y: jnp.sum((jax.grad(prod)(x, y)) ** 2)
         return jax.grad(force_norm_x, argnums=(0, 1))
 

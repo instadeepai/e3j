@@ -15,7 +15,7 @@
 from __future__ import annotations
 
 import functools
-from typing import Optional
+from typing import Iterable, Optional
 
 import jax
 import jax.numpy as jnp
@@ -116,10 +116,16 @@ class Monomial:
         return self.exponentiate_and_multiply(x)
 
     def eval_coords(self, r: jax.Array) -> jax.Array:
-        if isinstance(self.coords, str) and self.coords == "harmonic":
+        coords = self.coords
+        if isinstance(coords, str):
+            if coords != "harmonic":
+                raise ValueError(f"Unknown coordinate basis: {coords!r}")
             x, y, z = r[..., 0], r[..., 1], r[..., 2]
             return jnp.stack([x + 1j * y, x - 1j * y, z], axis=-1)
-        return r if r is None else r @ self.coords
+        if coords is None or r is None:
+            # Canonical basis: the monomials are already in `r`'s coordinates.
+            return r
+        return r @ coords
 
     @jax.profiler.annotate_function
     def exponentiate_and_multiply(self, x: jax.Array) -> jax.Array:
@@ -131,7 +137,7 @@ class Monomial:
         return jnp.prod(xm, axis=-1)
 
     @classmethod
-    def concat(cls, ms: tuple[Monomial]) -> Monomial:
+    def concat(cls, ms: tuple[Monomial, ...]) -> Monomial:
         if not len(ms):
             raise ValueError("Cannot concatenate empty monomial sequence.")
         if any(m.coords is not ms[0].coords for m in ms):
@@ -152,6 +158,7 @@ class Monomial:
         """Return a polynomial made of two monomials."""
         if self.coords is other.coords:
             return Polynomial(self | other)
+        raise NotImplementedError("`a.coords` is not `b.coords`")
 
     def __mul__(self, other: Monomial) -> Monomial:
         """Multiply two monomial batches."""
@@ -220,27 +227,28 @@ class Polynomial:
         self.shape = shape
 
     @classmethod
-    def concat(cls, ps: Polynomial | Monomial, axis: int = -1) -> Polynomial:
+    def concat(cls, ps: Iterable[Polynomial | Monomial], axis: int = -1) -> Polynomial:
         """
         Concatenate polynomial instances.
         """
-        ps = tuple(p if isinstance(p, Polynomial) else Polynomial(p) for p in ps)
-        if not len(ps):
+        polys = tuple(p if isinstance(p, Polynomial) else Polynomial(p) for p in ps)
+        if not len(polys):
             raise ValueError("Cannot concatenate empty polynomial sequence.")
         # stack monomials if necessary
-        if any(p.monomials is not ps[0].monomials for p in ps[1:]):
-            monomials = Monomial.concat(tuple(p.monomials for p in ps))
+        if any(p.monomials is not polys[0].monomials for p in polys[1:]):
+            monomials = Monomial.concat(tuple(p.monomials for p in polys))
         else:
-            monomials = ps[0].monomials
+            monomials = polys[0].monomials
         # block diagonal coefficients
-        coef = block_diag(*(p.coef for p in ps))
+        coef = block_diag(*(p.coef for p in polys))
         return Polynomial(monomials, coef)
 
     @classmethod
-    def stack(cls, ps: Polynomial, axis: int = -1) -> Polynomial:
+    def stack(cls, ps: Iterable[Polynomial], axis: int = -1) -> Polynomial:
         """
         Stack polynomials along a given axis.
         """
+        ps = tuple(ps)
         shapes = [p.shape for p in ps]
         if not len(ps):
             raise ValueError("Cannot stack empty polynomial sequence.")
@@ -299,7 +307,7 @@ class Polynomial:
         return self.monomials.exp
 
     @property
-    def coords(self) -> Array:
+    def coords(self) -> Array | str | None:
         return self.monomials.coords
 
     def __or__(self, other: Polynomial | Monomial) -> Polynomial:
@@ -377,9 +385,13 @@ class Polynomial:
         # - bshape : leading batch dimensions, common to dPx and dx
         # - shape : additional dimensions for e.g. gradient coordinates
         # - 1 : dummy dimension for 3x3 @ 3x1 batch_matmul
+        coords = self.coords
+        if isinstance(coords, str):
+            raise ValueError("Polynomial tangent needs a coordinate matrix.")
+        u = dx if coords is None else dx @ coords
         b = x.ndim - 1
         axes = (*range(b, b + len(self.shape) - 1), -1)
-        dx_ = jnp.expand_dims(dx @ self.coords, axis=axes)
+        dx_ = jnp.expand_dims(u, axis=axes)
         return Px, (dPx @ dx_).squeeze(-1)
 
     def __repr__(self) -> str:
@@ -412,16 +424,26 @@ class MonomialC(Monomial):
     `np.arctan2` and `np.linalg.norm`.
     """
 
-    def __init__(self, exp: Array, coords: Optional[Array] = None):
+    def __init__(self, exp: Array, coords: Optional[Array | str] = None):
+        if not isinstance(coords, (np.ndarray, jax.Array)):
+            raise ValueError(
+                "MonomialC needs a complex coordinate matrix, got "
+                f"{type(coords).__name__}."
+            )
         self.exp = exp
         self.coords = np.concatenate((coords.real, coords.imag), axis=-1)
 
     def eval_coords(self, r: jax.Array) -> jax.Array:
-        if isinstance(self.coords, str) and self.coords == "harmonic":
+        coords = self.coords
+        if isinstance(coords, str):
+            if coords != "harmonic":
+                raise ValueError(f"Unknown coordinate basis: {coords!r}")
             x, y, z = r[..., 0], r[..., 1], r[..., 2]
             o = jnp.zeros_like(z)
             return jnp.stack([x, x, z, y, -y, o], axis=-1)
-        return r if r is None else r @ self.coords
+        if coords is None or r is None:
+            return r
+        return r @ coords
 
     @jax.profiler.annotate_function
     def exponentiate_and_multiply(self, x: jax.Array) -> jax.Array:

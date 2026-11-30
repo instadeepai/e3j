@@ -29,6 +29,7 @@ The same kernel on :class:`.unroll.Dual` rows gives the double backward
 """
 
 import math
+from collections.abc import Sequence
 from typing import NamedTuple
 
 import jax
@@ -304,7 +305,7 @@ def _chain_rows(
     plan: ReducedPlan,
     params: PallasMosaicGPUSymmetricContractionParams,
     *,
-    inputs: list[tuple[jax.Array, list[int]]],
+    inputs: list[tuple[jax.Array, Sequence[int]]],
     outputs: list[int],
     row,
     with_dw: bool,

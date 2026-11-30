@@ -26,7 +26,7 @@ an opaque `idx_t*` array to pass coefficients through the XLA-FFI call.
 """
 
 from enum import Enum
-from typing import ClassVar, Self
+from typing import Any, ClassVar, Self, cast
 
 import jax
 import jax.numpy as jnp
@@ -63,6 +63,19 @@ class IdxDtype(Enum):
 
 #: Value dtypes the fused CUDA kernels dispatch on, as numpy dtype names.
 SUPPORTED_VAL_DTYPES = tuple(dtype.value for dtype in ValDtype)
+
+
+def numpy_dtype(dtype: ValDtype | IdxDtype | str | np.dtype) -> np.dtype:
+    """Numpy dtype of a string, a numpy dtype or an enum member.
+
+    `np.dtype` rejects the enum members themselves, so unwrap their value.
+    """
+    return np.dtype(dtype.value if isinstance(dtype, Enum) else dtype)
+
+
+def _dtype_name(dtype: ValDtype | IdxDtype | str | np.dtype) -> str:
+    """Numpy dtype name of a string, a numpy dtype or an enum member."""
+    return numpy_dtype(dtype).name
 
 
 def resolve_val_dtype(input_dtype) -> str:
@@ -106,31 +119,34 @@ class Coef:
     val: jnp.ndarray | np.ndarray
     idx: jnp.ndarray | np.ndarray
 
-    val_dtype: ValDtype | str = "float32"
-    idx_dtype: IdxDtype | str = "int32"
+    val_dtype: ValDtype | str | np.dtype = "float32"
+    idx_dtype: IdxDtype | str | np.dtype = "int32"
 
     rank: ClassVar[int] = 3
     index_names: ClassVar[list[str]] = ["i", "j", "k"]
 
     @property
     def dtype(self) -> np.dtype:
-        val_t = ValDtype(self.val_dtype).value
-        idx_t = IdxDtype(self.idx_dtype).value
+        val_t = ValDtype(_dtype_name(self.val_dtype)).value
+        idx_t = IdxDtype(_dtype_name(self.idx_dtype)).value
         return self._numpy_dtype(val_t, idx_t)
 
     @classmethod
-    def _numpy_dtype(cls, val_t: np.dtype, idx_t: np.dtype) -> np.dtype:
+    def _numpy_dtype(cls, val_t: str | np.dtype, idx_t: str | np.dtype) -> np.dtype:
         """Structured dtype matching CUDA `alignas(next_pow2(...))` layout."""
         val_t, idx_t = np.dtype(val_t), np.dtype(idx_t)
         fields = [("val", val_t)] + [(name, idx_t) for name in cls.index_names]
         dt = np.dtype(fields, align=True)
         target = next_pow2(val_t.itemsize + cls.rank * idx_t.itemsize)
         if dt.itemsize < target:
+            # numpy types `fields`/`names` as optional and literal-keyed.
+            names = dt.names or ()
+            fields = cast("dict[str, Any]", dt.fields or {})
             dt = np.dtype(
                 {
-                    "names": dt.names,
-                    "formats": [dt.fields[n][0] for n in dt.names],
-                    "offsets": [dt.fields[n][1] for n in dt.names],
+                    "names": names,
+                    "formats": [fields[n][0] for n in names],
+                    "offsets": [fields[n][1] for n in names],
                     "itemsize": target,
                 }
             )
@@ -139,8 +155,8 @@ class Coef:
     def __post_init__(self):
         # Normalize and validate dtypes:
         # accepts numpy/JAX dtypes, strings, or enum members.
-        val_t = ValDtype(np.dtype(self.val_dtype).name).value
-        idx_t = IdxDtype(np.dtype(self.idx_dtype).name).value
+        val_t = ValDtype(_dtype_name(self.val_dtype)).value
+        idx_t = IdxDtype(_dtype_name(self.idx_dtype)).value
         object.__setattr__(self, "val_dtype", val_t)
         object.__setattr__(self, "idx_dtype", idx_t)
         assert self.idx.shape[:-1] == self.val.shape
@@ -171,7 +187,7 @@ class Coef:
     def pack_jax(self) -> jnp.ndarray:
         return jnp.asarray(self.pack())
 
-    def transpose(self, argnums: tuple[int, int, int]) -> Self:
+    def transpose(self, argnums: tuple[int, ...]) -> Self:
         """Transposed COO coefficients with sorted indices and values."""
         # Note: Lexsorting indices *might* reduce bank conflicts.
         val, idx = np.asarray(self.val), np.asarray(self.idx).T
@@ -187,7 +203,7 @@ class Coef:
     def unpack(
         cls,
         data: jax.Array | np.ndarray,
-        val_dtype: ValDtype | str,
+        val_dtype: ValDtype | str | np.dtype,
     ) -> Self:
         """Unpack a packed array into (val, idx) pair.
 

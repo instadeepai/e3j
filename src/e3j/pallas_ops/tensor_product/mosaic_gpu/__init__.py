@@ -19,9 +19,22 @@ from e3j.pallas_ops.tensor_product.mosaic_gpu.params import (
     PallasMosaicGPUTensorProductParamsBwdConfig,
     PallasMosaicGPUTensorProductParamsFwdConfig,
 )
-from e3j.pallas_ops.tensor_product.mosaic_gpu.primitives import (
-    tensor_product_pallas_mosaic_gpu,
-)
+
+# Only the kernels need jaxlib's Mosaic GPU bindings; the parameter classes
+# above are plain dataclasses, so they stay importable on a build without them.
+# `e3j.core` imports this package unconditionally, so stub the entry point
+# rather than let the import fail there.
+try:
+    from e3j.pallas_ops.tensor_product.mosaic_gpu.primitives import (
+        tensor_product_pallas_mosaic_gpu,
+    )
+except ImportError as exc:  # pragma: no cover - depends on the jaxlib build
+
+    def tensor_product_pallas_mosaic_gpu(*_args, _error=exc, **_kwargs):
+        raise NotImplementedError(
+            "Pallas Mosaic GPU is unavailable in this jaxlib build"
+        ) from _error
+
 
 __all__ = [
     "PallasMosaicGPUTensorProductParams",

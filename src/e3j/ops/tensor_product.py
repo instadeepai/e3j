@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from functools import partial
 from typing import Any
 
@@ -25,31 +25,24 @@ from jax import Array, custom_vjp
 from jax.ffi import ffi_call
 from numpy import int32
 
-from e3j.ops.coef import Coef
+from e3j.ops.coef import Coef, numpy_dtype
 from e3j.ops.coef_ranges import (
     balance_coef_ranges,
     choose_block_y,
     estimate_smem_bytes,
     launch_threads_x,
 )
+from e3j.ops.params import CUDATensorProductParams
 from e3j.utils import config, is_pow2
 from e3j.utils.exceptions import ShardingError
 from e3j.utils.options import Layout, MixingMode
-
-
-@dataclass
-class CUDATensorProductParams:
-    num_out: int
-    mode: str | MixingMode = MixingMode.OUTER
-    layout: str | Layout = Layout.LEADING_CHANNELS
-
 
 # XLA-FFI Primitives
 
 
 @partial(custom_vjp, nondiff_argnums=(0, 3))
 def tensor_product(
-    coef: Array,
+    coef: Array | np.ndarray,
     x: Array,
     y: Array,
     params: CUDATensorProductParams,
@@ -141,7 +134,7 @@ def tensor_product(
             channels_x * channels_y if mode.name == "OUTER" else channels_x
         )
         # Shared memory at blockDim.y = 1: [coef | x | y], with INNER scratch.
-        val_bytes = np.dtype(c.val_dtype).itemsize
+        val_bytes = numpy_dtype(c.val_dtype).itemsize
         threads_x, N = launch_threads_x(channels_for_threads)
         extra = 0
         if mode.name == "INNER":
@@ -164,9 +157,11 @@ def tensor_product(
             smem_bytes=smem,
         )
         (perm,), ranges = balance_coef_ranges(out_idx, num_coef, block_y)
-        coef = np.asarray(coef)[perm]
+        # Permuted on the host, and handed to the kernel as-is.
+        coef_perm: Array | np.ndarray = np.asarray(coef)[perm]
         coef_ranges = ranges
     else:
+        coef_perm = coef
         coef_ranges = np.zeros((0,), np.int32)
 
     # We need to redefine a functions for vmap because
@@ -260,10 +255,10 @@ def tensor_product(
 
         return out.reshape((axis_size, num_rows) + out.shape[1:]), True
 
-    return _tensor_product_impl(coef, x, y, coef_ranges)
+    return _tensor_product_impl(coef_perm, x, y, coef_ranges)
 
 
-def _zero_gap_rows(grad: Array, written: np.ndarray, layout: Layout) -> Array:
+def _zero_gap_rows(grad: Array, written: Array | np.ndarray, layout: Layout) -> Array:
     """Zero `grad` coordinates skipped by the fused backward kernel.
 
     Only coordinates present in `written` are written to by the backward pass,
@@ -273,7 +268,7 @@ def _zero_gap_rows(grad: Array, written: np.ndarray, layout: Layout) -> Array:
     """
     channels_trail = layout == Layout.TRAILING_CHANNELS and grad.ndim > 2
     n_coords = grad.shape[-2 if channels_trail else -1]
-    gaps = sorted(set(range(n_coords)) - set(written.flat))
+    gaps = sorted(set(range(n_coords)) - set(np.asarray(written).flat))
     if not gaps:
         return grad
     g = np.asarray(gaps)
@@ -349,7 +344,7 @@ def tensor_product_bwd(
     else:
         channels_out = channels_x
     # Shared memory at blockDim.y = 1: [z | x | y].
-    val_bytes = np.dtype(coef_xzy.val_dtype).itemsize
+    val_bytes = numpy_dtype(coef_xzy.val_dtype).itemsize
     threads_x, N = launch_threads_x(channels_for_threads)
     # Cross-warp reduction scratch of the INNER backward pass.
     extra = 0
@@ -523,7 +518,7 @@ def _tensor_product_bwd_fallback(coef, params, res, ct_z):
         mode_x = "MAP"
         mode_y = "MAP"
     # u,u->1 yields u,1->u and 1,u->u
-    if mode.name == "INNER":
+    elif mode.name == "INNER":
         mode_x = "OUTER"
         mode_y = "OUTER"
     # u,1->u yields 1,u->u and u,u->1
@@ -539,6 +534,8 @@ def _tensor_product_bwd_fallback(coef, params, res, ct_z):
     elif mode.name == "OUTER":
         mode_x = "OUTER"
         mode_y = "OUTER"
+    else:
+        raise NotImplementedError(f"Unsupported mode: {mode}")
 
     # Transposition of coefficients for backward pass
     #
@@ -556,6 +553,9 @@ def _tensor_product_bwd_fallback(coef, params, res, ct_z):
         num_x, num_y = x.shape[-1], y.shape[-1]
     elif layout is Layout.TRAILING_CHANNELS:
         num_x, num_y = x.shape[1], y.shape[1]
+    else:
+        # `Layout.E3NN` used to fall through here and raise UnboundLocalError.
+        raise NotImplementedError(f"Unsupported layout: {layout}")
 
     params_x, params_y = (
         replace(params, num_out=num_x, mode=mode_x),

@@ -30,7 +30,7 @@ from e3j.pallas_ops.symmetric_contraction import (
     symmetric_contraction_pallas_mosaic_tpu,
 )
 from e3j.pallas_ops.symmetric_contraction.common.params import BlockPlan
-from e3j.spaces import O3Space
+from e3j.spaces import O3Space, O3SpaceLike
 from e3j.utils import options
 from e3j.utils.options import Layout
 
@@ -62,9 +62,9 @@ class SymmetricContraction:
 
     def __init__(
         self,
-        source_irreps: str,
+        source_irreps: O3SpaceLike,
         correlation: int,
-        keep_irrep_out: str,
+        keep_irrep_out: O3SpaceLike,
         num_species: int,
         num_channels: int,
         layout: str | Layout,
@@ -158,7 +158,7 @@ class SymmetricContraction:
         sigma = self.permutation.sigma
         # Where each power's filtered coordinates start in the concatenation
         # `sigma` indexes into.
-        offsets = np.cumsum([0] + [int(f.target.dim) for f in filters])
+        offsets = np.cumsum([0] + [f.target.dim for f in filters])
 
         plans = []
         out_offset = 0
@@ -201,7 +201,7 @@ class SymmetricContraction:
         """
         layers = self.expansion.otimes_layers
         stage_irreps = tuple(
-            tuple((int(mul), int(ir.l), int(ir.p)) for mul, ir in space)
+            tuple((mul, ir.l, ir.p) for mul, ir in space)
             for space in (self.source, *(layer.target for layer in layers))
         )
         stage_indices = tuple(layer.coef.indices for layer in layers)

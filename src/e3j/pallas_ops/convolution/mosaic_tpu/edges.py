@@ -131,7 +131,7 @@ def store_edge_scalars(
 def walked_edge_block(
     core_id: Array,
     step: Array,
-    n_walked_blocks: Array,
+    n_walked_blocks: Array | int,
     num_cores: int,
     block_order_smem,
 ) -> Array:

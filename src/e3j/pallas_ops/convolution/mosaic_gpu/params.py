@@ -145,11 +145,13 @@ class PallasMosaicGPUMessagePassingConvolutionParams(
     @property
     def fwd_grouping(self) -> options.GraphOrdering:
         """The grouping the forward actually uses."""
+        assert self.fwd_config is not None, "__post_init__ defaults fwd_config"
         return self.fwd_config.grouping or self.graph_ordering
 
     @property
     def bwd_grouping(self) -> options.GraphOrdering:
         """The grouping the backward actually uses."""
+        assert self.bwd_config is not None, "__post_init__ defaults bwd_config"
         return self.bwd_config.grouping or self.graph_ordering
 
     @property

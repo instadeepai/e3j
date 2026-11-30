@@ -116,6 +116,8 @@ class _BackwardPlan:
         dy_tile_rows = (
             -(-shapes.y_dim // DY_TILE_ROW_GRANULARITY) * DY_TILE_ROW_GRANULARITY
         )
+        bwd_config = params.bwd_config
+        assert bwd_config is not None, "params.__post_init__ defaults bwd_config"
         return cls(
             shapes=shapes,
             dtype=dtype,
@@ -130,7 +132,7 @@ class _BackwardPlan:
             dy_tile_layout=plgpu.Layout.SMEM_GMEM_COPY(
                 (dy_tile_rows, shapes.channels), dtype, 128
             ),
-            pipeline_depth=params.bwd_config.pipeline_depth,
+            pipeline_depth=bwd_config.pipeline_depth,
             channel_offset=channel_offset,
         )
 
@@ -188,7 +190,14 @@ class _BackwardPlan:
             # see the last value of that loop.
             idx = ir.IndexType.get()
             for yi, value in paths:
-                s = memref_dialect.load(y_smem, [mgpu.c(0, idx), mgpu.c(yi, idx)])
+                # `mgpu.c` returns a plain `Value` for a scalar type and an
+                # `OpResult[VectorType]` only for a vector one, so its declared
+                # result type is the union and not the `Value[IndexType]` the
+                # memref load needs; only the scalar branch is reachable here.
+                s = memref_dialect.load(
+                    y_smem,
+                    [mgpu.c(0, idx), mgpu.c(yi, idx)],  # pyrefly: ignore[bad-argument-type]  # upstream `mgpu.c` typing
+                )
                 term = mgpu.FragmentedArray.splat(s, shape=w.shape, layout=w.layout)
                 coef = mgpu.FragmentedArray.splat(
                     mgpu.c(value, w.mlir_dtype), shape=w.shape, layout=w.layout

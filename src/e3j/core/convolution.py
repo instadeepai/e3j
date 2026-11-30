@@ -32,7 +32,7 @@ from e3j.pallas_ops.convolution.mosaic_tpu import (
     PallasMosaicTPUMessagePassingConvolutionParams,
     convolution_mosaic_tpu,
 )
-from e3j.spaces import O3Space
+from e3j.spaces import O3Space, O3SpaceLike
 from e3j.utils import options
 from e3j.utils.cache import cache
 from e3j.utils.options import Layout
@@ -86,8 +86,8 @@ class Convolution:
 
     def __init__(
         self,
-        source: tuple[O3Space, O3Space],
-        target: O3Space | None = None,
+        source: tuple[O3SpaceLike, O3SpaceLike],
+        target: O3SpaceLike | None = None,
         *,
         graph_ordering: str | options.GraphOrdering,
         layout: str | Layout = Layout.TRAILING_CHANNELS,
@@ -156,7 +156,7 @@ class Convolution:
             )
 
         # Scalar mixing block
-        mix = ScalarMixing(otimes.target, layout=layout)
+        mix = ScalarMixing(otimes.target, layout=Layout.parse(layout))
 
         # Source (trilinear) and target
         self.source = (*otimes.source, mix.num_irreps * O3Space("0e"))
@@ -181,7 +181,7 @@ class Convolution:
         return Coef4D(
             otimes.values,
             np.stack([idx[0], idx[1], idx[2], mix_idx[idx[0]]], axis=-1),
-            val_dtype=np.float32,
+            val_dtype="float32",
             idx_dtype=idx.dtype,
         )
 

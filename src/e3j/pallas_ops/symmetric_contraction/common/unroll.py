@@ -218,7 +218,7 @@ def emit_row_fwd(plan: ReducedPlan, x: dict, weight, zero_row) -> dict:
     out = {}
     for block in plan.blocks:
         for mo in range(block.m_out):
-            acc = [None] * block.dim
+            acc: list[jax.Array | None] = [None] * block.dim
             for j, stage, start in block.direct:
                 w = weight(block, mo, j)
                 for m in range(block.dim):

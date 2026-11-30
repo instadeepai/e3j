@@ -86,7 +86,7 @@ def assert_allclose(expect, result, rtol=5e-6, atol=5e-6, debug: int = 1):
 
 def tensor_product_reference(
     idx, coef, x, y, num_out, mode="OUTER", layout="LEADING_CHANNELS"
-):
+) -> Array:
     """Reference tensor_product implementation."""
 
     if layout == "TRAILING_CHANNELS":
@@ -123,6 +123,9 @@ def tensor_product_reference(
             shape_out = (n_rows, y.shape[1], num_out)
             x = x[:, None]
 
+        else:
+            raise ValueError("OUTER mode supports at most one channel axis")
+
         out = jnp.zeros(shape_out, dtype=x.dtype)
         cxy = coef * x[..., idx[1]] * y[..., idx[2]]
         return out.at[..., idx[0]].add(cxy)
@@ -137,6 +140,8 @@ def tensor_product_reference(
         cxy = coef * x[..., idx[1]] * y[..., idx[2]]
         sum_cxy = jnp.sum(cxy, axis=-2)
         return out.at[..., idx[0]].add(sum_cxy)
+
+    raise ValueError(f"Unknown tensor product mode {mode!r}")
 
 
 class _TestTensorProductOp:
@@ -255,6 +260,8 @@ class _TestTensorProductOp:
         elif self.layout == "TRAILING_CHANNELS":
             shape_x = (n, nx) if cx is None else (n, nx, cx)
             shape_y = (n, ny) if cy is None else (n, ny, cy)
+        else:
+            raise ValueError(f"Unknown layout {self.layout!r}")
 
         keys = (k for k in random.split(random.key(123), 2))
         x = random.normal(next(keys), shape_x)

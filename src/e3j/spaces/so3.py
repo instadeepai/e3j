@@ -13,9 +13,10 @@
 # limitations under the License.
 
 import itertools
+import numbers
 import re
 from dataclasses import dataclass
-from typing import Iterable, Self, TypeAlias, overload
+from typing import Any, Iterable, Self, TypeAlias, cast, overload
 
 import e3nn_jax as e3nn
 import jax
@@ -39,13 +40,13 @@ class SO3Irrep(Irrep):
     l: int
 
     @overload
-    def __init__(self, irreps: str): ...
+    def __init__(self, irreps: str, /): ...
     @overload
-    def __init__(self, irreps: "SO3Irrep"): ...
+    def __init__(self, irreps: "SO3Irrep", /): ...
     @overload
-    def __init__(self, l: int): ...
+    def __init__(self, l: int, /): ...
 
-    def __init__(self, *args):
+    def __init__(self, *args: Any) -> None:
         """Parse SO3Irrep string and validate inputs."""
         # Parse string
         assert len(args) == 1, "SO3Irrep should be initialized with a single argument"
@@ -195,6 +196,7 @@ class SO3Space(IrrepSum[SO3Irrep]):
         rhs = other if isinstance(other, SO3Space) else SO3Space(other)
         target = None if target_filter is None else SO3Space(target_filter)
 
+        keep_ir_out: set[tuple[int, int]] | None = None
         if target is not None:
             keep_ir_out = set((ir.l, 1) for _, ir in target)
             if any(m != 1 for m, _ in target):
@@ -208,7 +210,7 @@ class SO3Space(IrrepSum[SO3Irrep]):
 
             # | l1 - l2 | <= l_out <= l1 + l1
             for l_out in range(l_min, l_max + 1):
-                if target_filter is not None and (l_out, 1) not in keep_ir_out:
+                if keep_ir_out is not None and (l_out, 1) not in keep_ir_out:
                     continue
                 irreps_out.append((mul, l_out))
 
@@ -216,15 +218,21 @@ class SO3Space(IrrepSum[SO3Irrep]):
         return target.regroup() if sort else target
 
     def _to_e3nn(self) -> e3nn.Irreps:
-        return e3nn.Irreps([(mul, (ir.l, 1)) for mul, ir in self])
         """Return `e3nn.Irreps` equivalent.
 
         Raises:
             ModuleNotFoundError if e3nn is not installed.
         """
+        return e3nn.Irreps([(mul, (ir.l, 1)) for mul, ir in self])
+
+    @classmethod
+    def _new_irrep(cls, *args: Any) -> "SO3Irrep":
+        """`cls._irrep_type`, typed as the concrete irrep of this space."""
+        return cast("SO3Irrep", cls._irrep_type(*args))
 
     @classmethod
     def _parse_string(cls, blocks: str) -> list[tuple[int, SO3Irrep]]:
+        """Helper for initialization from e3nn-like string arguments."""
         out = []
         for block in re.split(_OPLUS_REGEX, blocks):
             parsed = re.findall(_MUL_REGEX, block)
@@ -239,12 +247,12 @@ class SO3Space(IrrepSum[SO3Irrep]):
                 mul, irrep = parsed[0]
             out.append((int(mul), SO3Irrep(irrep)))
         return out
-        """Helper for initialization from e3nn-like string arguments."""
 
     @classmethod
     def _parse_list(
         cls, blocks: Iterable[tuple[int, SO3Irrep | int | str]]
     ) -> list[tuple[int, SO3Irrep]]:
+        """Helper for initialization from (mul, irrep) lists."""
         out = []
         for block in blocks:
             # (m, O3Irrep("0e")) or (m, "0e")
@@ -255,23 +263,26 @@ class SO3Space(IrrepSum[SO3Irrep]):
                     "Expecting an iterable of (mul, irrep) or (mul, l) blocks."
                 )
             # Check mul
-            if not isinstance(mul, int) and mul > 0:
-                raise ValueError("Multiplicity should be a positive integer")
+            if (
+                isinstance(mul, bool)
+                or not isinstance(mul, numbers.Integral)
+                or mul < 0
+            ):
+                raise ValueError("Multiplicity should be a non-negative integer")
             # Cast irrep
             if isinstance(irrep, str):
-                irrep = cls._irrep_type(irrep)
+                irrep = cls._new_irrep(irrep)
             elif not isinstance(irrep, SO3Irrep):
                 if isinstance(irrep, tuple):
-                    irrep = cls._irrep_type(*irrep)
+                    irrep = cls._new_irrep(*irrep)
                 else:
-                    irrep = cls._irrep_type(irrep)
+                    irrep = cls._new_irrep(irrep)
 
             out.append((int(mul), irrep))
 
         return out
-        """Helper for initialization from (mul, irrep) lists."""
 
     @classmethod
     def _parse_e3nn(cls, blocks: e3nn.Irreps) -> list[tuple[int, SO3Irrep]]:
-        return [(r.mul, cls._irrep_type(r.ir)) for r in blocks]
         """Helper for initialization from e3nn.Irreps object."""
+        return [(r.mul, cls._new_irrep(r.ir)) for r in blocks]

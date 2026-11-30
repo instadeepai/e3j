@@ -273,7 +273,7 @@ class TestConvolutionGraphValidation:
             )
 
     @pytest.fixture
-    def operands(self):
+    def operands(self) -> tuple[jax.Array, jax.Array, jax.Array]:
         return (
             jnp.ones((num_nodes, 1, 1)),
             jnp.ones((3, 1)),
@@ -340,7 +340,9 @@ class TestConvolutionGraphValidation:
             expected[receiver] += message
         np.testing.assert_allclose(np.asarray(out), expected)
 
-    def test_fused_rejects_an_unsorted_graph(self, operands):
+    def test_fused_rejects_an_unsorted_graph(
+        self, operands: tuple[jax.Array, jax.Array, jax.Array]
+    ):
         """Rejected before the kernel, so no FFI handler is needed."""
         module = self._build("RECEIVER", "FUSED_CUDA")
         sender = jnp.array([0, 1, 2], jnp.int32)

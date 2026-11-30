@@ -13,12 +13,12 @@
 # limitations under the License.
 
 from functools import partial
-from typing import Iterable, TypeAlias
+from typing import Sequence, TypeAlias
 
 import jax
 import jax.numpy as jnp
 
-Axis: TypeAlias = int | Iterable[int]
+Axis: TypeAlias = int | Sequence[int]
 
 
 def safe_sqrt(x: jnp.ndarray, eps: float = 1e-7) -> jnp.ndarray:

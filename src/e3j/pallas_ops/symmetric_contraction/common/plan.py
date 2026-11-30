@@ -196,18 +196,19 @@ def fold_weights(weights: list[jax.Array], plan: ReducedPlan) -> jax.Array:
     Weights of identically-zero features are never read, so a non-finite
     one there does not give `NaN` as it would in the unfused contraction.
     """
-    rows = []
+    rows: list[jax.Array] = []
     for block in plan.blocks:
         w = weights[block.weight_index].astype(jnp.float32)
         fold = block.fold
         for mo in range(block.m_out):
             for j in range(block.columns):
-                row = None
+                row: jax.Array | None = None
                 for i in np.flatnonzero(fold[:, j]):
                     term = w[:, :, mo, int(i)]
                     if fold[i, j] != 1.0:
                         term = term * np.float32(fold[i, j])
                     row = term if row is None else row + term
+                assert row is not None, "a fold column keeps one term at least"
                 rows.append(row)
     if not rows:
         s, c = weights[0].shape[:2]
@@ -279,7 +280,7 @@ def build_plan(params: PallasSymmetricContractionStructure) -> ReducedPlan:
 def _triples(params) -> list:
     """Each power's `(zi, xi, yi, value)` CG arrays, stably sorted by `zi`
     (`None` for the source)."""
-    out = [None]
+    out: list = [None]
     for idx, val in zip(params.stage_indices, params.stage_values):
         idx = np.asarray(idx).astype(np.int64)
         order = np.argsort(idx[:, 0], kind="stable")
@@ -308,7 +309,7 @@ def _structure(params, triples):
         copies.append(stage)
 
     owner = [np.repeat(np.arange(len(st)), [c.dim for c in st]) for st in copies]
-    coef = [None]
+    coef: list = [None]
     for s in range(1, params.correlation):
         stage_blocks = {}
         resolved = []
@@ -352,7 +353,7 @@ def _polynomials(copies, coef):
     # (stage, index) -> (leaves in path order, `(dim, *leaf_dims)` tensor).
     # A plain dict, not a recursive cached function: that would be a
     # reference cycle keeping every tensor alive until a full GC.
-    paths = {}
+    paths: dict[tuple[int, int], tuple[tuple[int, ...], np.ndarray]] = {}
 
     def path(stage, index):
         start = (stage, index)

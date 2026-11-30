@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from jax import Array
 
-from e3j.spaces.o3 import O3Space
+from e3j.spaces import O3Space, O3SpaceLike
 from e3j.utils.config import config
 from e3j.utils.options import Layout
 
@@ -51,8 +51,11 @@ class ScalarMixing:
     source: O3Space
     layout: Layout = field(default_factory=lambda: config().layout)
 
-    def __post_init__(self):
-        self.source = O3Space(self.source)
+    # Spelled out rather than generated, so the fields keep their narrow types
+    # while the constructor also takes an irreps string or a layout name.
+    def __init__(self, source: O3SpaceLike, layout: Layout | str | None = None) -> None:
+        self.source = O3Space(source)
+        self.layout = config().layout if layout is None else Layout.parse(layout)
 
     @property
     def num_irreps(self) -> int:

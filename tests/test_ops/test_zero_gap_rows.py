@@ -29,6 +29,7 @@ import jax
 import jax.numpy as jnp
 import jax.random as random
 import numpy.testing as testing
+from jax import Array
 
 import e3j
 from e3j.core.tensor_product import TensorProduct as CoreTP
@@ -57,7 +58,7 @@ def assert_allclose(expect, result, rtol=5e-6, atol=5e-6, debug: int = 1):
 
 def tensor_product_reference(
     idx, coef, x, y, num_out, mode="OUTER", layout="LEADING_CHANNELS"
-):
+) -> Array:
     """Reference tensor_product (pure scatter-add; naturally zeros gap rows)."""
     if layout == "TRAILING_CHANNELS":
         x_t = x if x.ndim < 3 else jnp.matrix_transpose(x)
@@ -80,6 +81,8 @@ def tensor_product_reference(
             out = jnp.zeros((n_rows, y.shape[1], num_out), dtype=x.dtype)
             x = x[:, None]
         return out.at[..., idx[0]].add(coef * x[..., idx[1]] * y[..., idx[2]])
+
+    raise ValueError(f"Unknown tensor product mode {mode!r}")
 
 
 class _TestGapRows:

@@ -12,12 +12,24 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from typing import TypeAlias
+
+import e3nn_jax as e3nn
+
 from e3j.spaces.o3 import O3Space
 from e3j.spaces.so3 import SO3Space
 from e3j.spaces.space import Space
 
+#: Anything `to_space` dispatches on: a space, or the e3nn string form of one.
+SpaceLike: TypeAlias = Space | str
 
-def to_space(space: Space | str) -> Space:
+#: What the O3 APIs take: an `O3Space`, an `e3nn.Irreps`, or the e3nn string
+#: form of either. `O3Space(...)` reads all three; it raises on a single
+#: `e3nn.Irrep` and on a `list[str]`, which is what `IrrepsLike` is for.
+O3SpaceLike: TypeAlias = O3Space | e3nn.Irreps | str
+
+
+def to_space(space: SpaceLike) -> Space:
     """Helper dispatching to O3Space or SO3Space."""
     if isinstance(space, Space):
         return space

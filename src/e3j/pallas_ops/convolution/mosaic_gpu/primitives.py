@@ -159,9 +159,9 @@ def _receiver_grouped_fwd(
     """Return a copy of `params` whose forward groups edges by receiver."""
     if params.fwd_grouping == options.GraphOrdering.RECEIVER:
         return params
-    fwd_config = params.fwd_config.model_copy(
-        update={"grouping": options.GraphOrdering.RECEIVER}
-    )
+    config = params.fwd_config
+    assert config is not None, "params.__post_init__ defaults fwd_config"
+    fwd_config = config.model_copy(update={"grouping": options.GraphOrdering.RECEIVER})
     return dataclasses.replace(params, fwd_config=fwd_config)
 
 

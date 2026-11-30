@@ -15,15 +15,20 @@
 import math
 from dataclasses import dataclass
 from functools import cached_property
+from typing import TYPE_CHECKING, cast
 
 import jax
 import jax.numpy as jnp
 import numpy as np
+from jax import Array
 from jax.experimental import sparse
 
 from e3j.ops import scatter_add_1
 from e3j.utils import config, options
 from e3j.utils.cache import cache
+
+if TYPE_CHECKING:
+    from e3j.spaces.o3 import O3Space
 
 
 def narrow_index_dtype(shape: tuple[int, ...]) -> np.dtype:
@@ -76,7 +81,7 @@ class SparseCOO:
 def sparse_coo(
     values: np.ndarray,
     indices: np.ndarray,
-    shape: tuple[int, ...],
+    shape: tuple[int | np.integer, ...],
     coalesce: bool = True,
 ) -> SparseCOO:
     """Return a `SparseCOO` array, coalesced by default.
@@ -86,29 +91,30 @@ def sparse_coo(
     Indices are narrowed to the smallest supported dtype, see
     :func:`narrow_index_dtype`.
     """
-    shape = tuple(int(n) for n in shape)
+    # numpy integers are int-like for callers, but must not reach `SparseCOO`.
+    dims = tuple(int(n) for n in shape)
     # Match the value dtype JAX would use for these coefficients.
     values = np.asarray(values)
     values = values.astype(jax.dtypes.canonicalize_dtype(values.dtype))
     indices = np.asarray(indices, dtype=np.int64)
-    if indices.ndim != 2 or indices.shape[1] != len(shape):
+    if indices.ndim != 2 or indices.shape[1] != len(dims):
         raise ValueError(
-            f"Expected indices of shape (nnz, {len(shape)}) for shape {shape}, "
+            f"Expected indices of shape (nnz, {len(dims)}) for shape {dims}, "
             f"got {indices.shape}."
         )
     if indices.shape[0] != values.shape[0]:
         raise ValueError(
             f"Got {values.shape[0]} values for {indices.shape[0]} indices."
         )
-    if indices.size and ((indices < 0).any() or (indices >= shape).any()):
-        raise ValueError(f"Out of bounds indices for shape {shape}.")
+    if indices.size and ((indices < 0).any() or (indices >= dims).any()):
+        raise ValueError(f"Out of bounds indices for shape {dims}.")
     if coalesce:
         first = np.ones(indices.shape[0], dtype=bool)
-        if math.prod(shape) <= np.iinfo(np.intp).max:
+        if math.prod(dims) <= np.iinfo(np.intp).max:
             # Sorting flat keys is much faster than sorting rows, and row-major
             # raveling preserves the lexicographic order. A stable sort is
             # fastest here as callers pass mostly sorted indices.
-            keys = np.ravel_multi_index(tuple(indices.T), shape)
+            keys = np.ravel_multi_index(tuple(indices.T), dims)
             order = np.argsort(keys, kind="stable")
             keys = keys[order]
             np.not_equal(keys[1:], keys[:-1], out=first[1:])
@@ -123,7 +129,7 @@ def sparse_coo(
         # Drop coefficients cancelling out, as `BCOO.sum_duplicates` does.
         nonzero = summed != 0
         indices, values = indices[nonzero], summed[nonzero]
-    return SparseCOO(values, indices.astype(narrow_index_dtype(shape)), shape)
+    return SparseCOO(values, indices.astype(narrow_index_dtype(dims)), dims)
 
 
 class SparseMixin:
@@ -137,6 +143,9 @@ class SparseMixin:
     override the `aggregation_method` descriptor during `__init__`.
     The default attempts to read `$E3J_AGGREGATION_METHOD` from environment.
     """
+
+    #: Output space, set by the classes mixing this in. All of them are O3.
+    target: "O3Space"
 
     @cache
     def coef(self) -> SparseCOO:
@@ -212,14 +221,17 @@ class SparseMixin:
             return target_matrix
 
         # Rows of `tgt` are sorted and unique: no need to coalesce.
+        # JAX's BCOO accepts array-likes; its stub only declares `Array`.
         return sparse.BCOO(
-            (ones, tgt),
+            cast("tuple[Array, Array]", (ones, tgt)),
             shape=shape,
             indices_sorted=True,
             unique_indices=True,
         )
 
-    def _aggregate_matmul(self, values, layout: options.Layout | str = "E3NN"):
+    def _aggregate_matmul(
+        self, values: Array | np.ndarray, layout: options.Layout | str = "E3NN"
+    ) -> Array:
         """Aggregate values on output coordinates using `matmul`.
 
         Args:
@@ -235,9 +247,11 @@ class SparseMixin:
             # Contract `nnz`, not channels; swapaxes also works for a BCOO matrix.
             out = jnp.swapaxes(values, -1, -2) @ self.target_matrix
             return jnp.swapaxes(out, -1, -2)
-        return values @ self.target_matrix
+        return cast("Array", values @ self.target_matrix)
 
-    def _aggregate_scatter(self, values, layout: options.Layout | str = "E3NN"):
+    def _aggregate_scatter(
+        self, values: Array | np.ndarray, layout: options.Layout | str = "E3NN"
+    ) -> Array:
         """Aggregate values on output coordinates using `scatter_add`.
 
         Args:
@@ -283,7 +297,13 @@ class SparseMixin:
             y_out = jnp.zeros((values.shape[0], dim_out), dtype=values.dtype)
             return scatter_add_1(idx_out, values, y_out)
 
-    def aggregate(self, values, layout: options.Layout | str = "E3NN"):
+        raise NotImplementedError(
+            f"Aggregation {self.aggregation_method} with layout {layout}"
+        )
+
+    def aggregate(
+        self, values: Array | np.ndarray, layout: options.Layout | str = "E3NN"
+    ) -> Array:
         """Aggregate a values-like vector on output coordinates.
 
         Args:

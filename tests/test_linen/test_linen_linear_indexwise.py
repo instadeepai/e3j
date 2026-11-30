@@ -30,7 +30,7 @@ class _TestLinearIndexwise:
     out: str
     in1: str
     num_indices: int = 8
-    num_channels: int = 16
+    num_channels: int | None = 16
     batch_size: int = 32
     layout: str = "LEADING_CHANNELS"
     _seed: int = 42
@@ -42,6 +42,7 @@ class _TestLinearIndexwise:
     @pytest.fixture
     def inputs(self):
         """Arrange inputs for Linear modules."""
+        assert self.num_channels is not None
         rep_in = e3nn.Irreps(self.in1)
         input_features = random.normal(
             self.key, (self.batch_size, self.num_channels, rep_in.dim)
@@ -191,11 +192,12 @@ class TestLinearIndexwiseLeading_skip(_TestLinearIndexwise):
 class _TestLinearIndexwiseTrailing(_TestLinearIndexwise):
     """Base class for trailing channels layout (N, dim, C)."""
 
-    num_channels: int = 32
+    num_channels = 32
     layout: str = "TRAILING_CHANNELS"
 
     @pytest.fixture
     def inputs(self):
+        assert self.num_channels is not None
         rep_in = e3nn.Irreps(self.in1)
         input_features = random.normal(
             self.key, (self.batch_size, rep_in.dim, self.num_channels)
@@ -266,6 +268,7 @@ class TestLinearIndexwiseFanInFCTP(_TestLinearIndexwise):
 
         y_none = module_none.apply(params_none, feats, indices)
         y_fctp = module_fctp.apply(params_fctp, feats, indices)
+        assert isinstance(y_none, jax.Array) and isinstance(y_fctp, jax.Array)
 
         var_ratio = float(jnp.var(y_fctp)) / float(jnp.var(y_none))
         expected_ratio = 1.0 / self.num_indices
@@ -345,7 +348,9 @@ class TestLinearIndexwiseIrrepsInput:
             (" 8x0e + 8x1o", "8x0e"),
             ("8x0e + 8x1o ", "8x0e + 2x1o"),
             (["0e", "1o"], "2x0e + 1o"),
-            (e3nn.Irrep("1o"), "2x1o"),
+            # e3nn_jax's `IntoIrrep` alias omits `str`, which `Irrep.__init__`
+            # documents and handles: `Irrep("1o")` is the public string form.
+            (e3nn.Irrep("1o"), "2x1o"),  # pyrefly: ignore[bad-argument-type]
             (e3nn.Irreps("0e + 1o"), e3nn.Irreps("1o")),
         ],
     )
@@ -361,6 +366,7 @@ class TestLinearIndexwiseIrrepsInput:
         index = random.choice(key, 3, (5,))
         params = module.init(key, feats, index)
         y = module.apply(params, feats, index)
+        assert isinstance(y, jax.Array)
         assert module.blocks == reference.blocks
         assert y.shape == (5, 4, module.target.dim)
         assert_allclose(y, reference.apply(params, feats, index))

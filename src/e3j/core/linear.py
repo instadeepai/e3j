@@ -18,7 +18,7 @@ from typing import NamedTuple
 import jax
 import jax.numpy as jnp
 
-from e3j.spaces import O3Space
+from e3j.spaces import O3Space, O3SpaceLike
 from e3j.utils.options import Layout
 
 
@@ -37,8 +37,8 @@ class LinearBlock(NamedTuple):
 
 
 def iter_linear_blocks(
-    source_irreps: str | O3Space,
-    target_irreps: str | O3Space,
+    source_irreps: O3SpaceLike,
+    target_irreps: O3SpaceLike,
     channels: tuple[int, int] = (1, 1),
 ) -> list[LinearBlock]:
     """Return list of `LinearBlock` descriptors acting on irreducibles.
@@ -251,8 +251,8 @@ class Linear:
 
     def __init__(
         self,
-        source_irreps: str | O3Space,
-        target_irreps: str | O3Space,
+        source_irreps: O3SpaceLike,
+        target_irreps: O3SpaceLike,
         layout: str | Layout,
         channels: tuple[int, int] = (1, 1),
     ):

@@ -24,7 +24,7 @@ from jax.ffi import ffi_call
 from numpy import int32
 
 from e3j.data.graph import INDEX_DTYPE, GraphCSR, is_dummy_index
-from e3j.ops.coef import Coef4D
+from e3j.ops.coef import Coef4D, numpy_dtype
 from e3j.ops.coef_ranges import (
     balance_coef_ranges,
     choose_block_y,
@@ -104,7 +104,7 @@ def _warn_graph_batching():
 
 
 def convolution(
-    coef: Array,
+    coef: Array | np.ndarray,
     x: Array,
     y: Array,
     s: Array,
@@ -180,7 +180,7 @@ def convolution(
     num_coef = int(c.idx.shape[0])
     out_idx = [c.idx[:, 0]]
     # Shared memory at blockDim.y = 1: [lhs | rhs | out | mix].
-    val_bytes = np.dtype(c.val_dtype).itemsize
+    val_bytes = numpy_dtype(c.val_dtype).itemsize
     threads_x, N = launch_threads_x(channels_x)
     unroll_x = min(threads_x * N, channels_x)
     smem = estimate_smem_bytes(
@@ -373,7 +373,7 @@ def convolution_bwd(
     channels_x = int(x.shape[-1]) if has_cx else 1
     passes = [c_bwd.idx[:, 0] for c_bwd in (c_dx, c_dy, c_ds)]
     # Shared memory at blockDim.y = 1: [dm | x | y | mix | dy scratch].
-    val_bytes = np.dtype(c_dx.val_dtype).itemsize
+    val_bytes = numpy_dtype(c_dx.val_dtype).itemsize
     threads_x, N = launch_threads_x(channels_x)
     unroll_x = min(threads_x * N, channels_x)
     warps_x = max(1, threads_x // 32)
@@ -564,6 +564,3 @@ def convolution_bwd(
     convolution_bwd_op.defvjp(_fwd, _bwd)
 
     return convolution_bwd_op(x, y, s, dm)
-
-
-convolution.Params = CUDAConvolutionParams

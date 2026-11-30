@@ -98,7 +98,7 @@ class _TestHarmonics:
         rotation_out = e3j_module.target.action(rotation_in)
         return [rotation_in, rotation_out]
 
-    def assert_proportional(self, expect, result, tol: int = 1e-5):
+    def assert_proportional(self, expect, result, tol: float = 1e-5):
         ratio = result / (expect + 1e-8)
         avg_ratio = jnp.mean(ratio, axis=0)
         norm = safe_norm(ratio - avg_ratio, eps=0.0) / ratio.size
@@ -123,7 +123,7 @@ class _TestHarmonics:
             print(f"{self.__class__.__name__}.assert_close max_abs={max_abs}")
             raise err
 
-    def assert_zero(self, data, tol: int = 1e-6):
+    def assert_zero(self, data, tol: float = 1e-6):
         norm = float(jnp.sqrt(jnp.sum(data**2))) / data.size
         try:
             assert norm < tol

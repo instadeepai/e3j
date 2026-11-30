@@ -51,7 +51,7 @@ def test_norm_s2_matches_exact_value(l: int):
 
 
 def test_norm_s2_is_finite_and_decreasing_beyond_the_old_boundary():
-    ls = np.arange(85, 401)
+    ls = range(85, 401)
     norms = np.array([float(norm_s2(l)) for l in ls])
     assert np.isfinite(norms).all()
     assert (norms > 0).all()

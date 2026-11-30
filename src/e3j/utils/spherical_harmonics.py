@@ -64,7 +64,7 @@ def Y(l: int, m: int | None = None, real: bool = False) -> Polynomial:  # noqa: 
 
     # real polynomial from Y(l, m) and Y(l, -m), in the standard
     # (Condon-Shortley / e3nn) sign convention.
-    if real and m is not None:
+    elif real and m is not None:
         sign = (-1) ** (l + m) if m >= 0 else (-1) ** (l + 1)
         if m == 0:
             return sign * Y(l, 0)
@@ -74,15 +74,15 @@ def Y(l: int, m: int | None = None, real: bool = False) -> Polynomial:  # noqa: 
         else:
             return sign * (-1j * np.sqrt(0.5) * (Ylm - (-1) ** m * Yl_m))
 
-    # concatenate Y(l, -l) | ... | Y(l, l)
-    if m is None:
+    else:
+        # `m` is None here: concatenate Y(l, -l) | ... | Y(l, l)
         Yl = Y(l, -l, real)
         for m in range(-l + 1, l + 1):
             Yl = Yl | Y(l, m, real)
         return Yl.coalesce()
 
 
-def J_(P: Monomial | Polynomial) -> Polynomial:  # noqa: N802
+def J_(P: Polynomial) -> Polynomial:  # noqa: N802
     """
     Decreasing ladder operator `J_ = Jx - 1j * Jy`.
 
@@ -130,7 +130,7 @@ def c_(l: int, m: int) -> jax.Array:
     return np.sqrt((l + m) * (l - m + 1))
 
 
-def norm_s2(l: int) -> jax.Array:
+def norm_s2(l: int | np.integer) -> jax.Array:
     """S2-norm of top-spin polynomial `(x + jy)**l`.
 
     Integrating by parts to get a simple recurrence formula, yields:

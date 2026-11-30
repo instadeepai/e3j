@@ -193,6 +193,7 @@ def test_linen_module_config(algorithm, mul):
     variables = module(Algorithm.UNFUSED).init(jax.random.key(2), feats, index)
     result = module(algorithm).apply(variables, feats, index)
     expect = module(Algorithm.UNFUSED).apply(variables, feats, index)
+    assert isinstance(result, jax.Array) and isinstance(expect, jax.Array)
     tol = TOLERANCE[algorithm]
     testing.assert_allclose(result, expect, rtol=tol, atol=tol)
 

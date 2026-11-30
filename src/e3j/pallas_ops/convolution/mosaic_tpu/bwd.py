@@ -70,9 +70,9 @@ class BwdScratch(NamedTuple):
     count_smem: pl.MemoryRef  # (1,) i32: per-core block counter
     flush_pending_smem: pl.MemoryRef  # (1,) i32: async dx flush in flight?
     flush_count_smem: pl.MemoryRef  # (1,) i32: flushes done (first one is a partial)
-    gather_semaphore: pltpu.SemaphoreType  # DMA semaphore: x/dz gathers
-    stage_semaphore: pltpu.SemaphoreType  # DMA semaphore: senders/receivers row stages
-    flush_semaphore: pltpu.SemaphoreType  # DMA semaphore: async dx flush
+    gather_semaphore: pl.MemoryRef  # DMA semaphore: x/dz gathers
+    stage_semaphore: pl.MemoryRef  # DMA semaphore: senders/receivers row stages
+    flush_semaphore: pl.MemoryRef  # DMA semaphore: async dx flush
 
 
 _SCALAR_X_SUB_TILE = 16  # edges per sub-tile of `_scalar_x_sweep`
@@ -166,7 +166,7 @@ def _vmem_shapes(
 ) -> tuple[dict[str, tuple[int, ...]], ...]:
     """Shapes of the VMEM scratch, the pipelined operands and the live values."""
     if _direct_planes(channel_block, num_lanes, x_dim + out_dim):
-        gather = {
+        gather: dict[str, tuple[int, ...]] = {
             "dz_plane": (2, out_dim, edge_block_size, channel_block),
             "x_plane": (2, x_dim, edge_block_size, channel_block),
         }
@@ -186,19 +186,19 @@ def _vmem_shapes(
             "dz_plane": (out_dim, edge_block_size, channel_block),
             "x_plane": (x_dim, edge_block_size, channel_block),
         }
-    scratch = {
+    scratch: dict[str, tuple[int, ...]] = {
         **gather,
         "dx_plane": (x_dim, edge_block_size, channel_block),
         "accumulator": (x_dim_padded, chunk_rows, channel_block),
         "flush_stage": (1, x_dim_padded, channel_block),
     }
-    operands = {
+    operands: dict[str, tuple[int, ...]] = {
         "y": (edge_block_size, num_lanes),
         "edge_scalars": (num_irrep_blocks, edge_block_size, channel_block),
         "d_edge_scalars": (num_irrep_blocks, edge_block_size, channel_block),
         "dy": (1, edge_block_size, num_lanes),
     }
-    values = {
+    values: dict[str, tuple[int, ...]] = {
         "dx_acc": (x_dim, edge_block_size, channel_block),
         "dy_acc": (y_dim, edge_block_size, channel_block),
         "y_broadcast": (y_dim, edge_block_size, channel_block),
@@ -220,9 +220,11 @@ def _scratch_shapes(c: _BwdConstants) -> BwdScratch:
         c.double_stage,
     )
     slots = (2,) if c.double_stage else ()
+    present = {name: pltpu.VMEM(shape, c.dtype) for name, shape in scratch.items()}
     return BwdScratch(
-        **{name: pltpu.VMEM(shape, c.dtype) for name, shape in scratch.items()},
-        **dict.fromkeys(("x_stage", "dz_stage") - scratch.keys()),
+        x_stage=present.pop("x_stage", None),
+        dz_stage=present.pop("dz_stage", None),
+        **present,
         current_sender_smem=pltpu.SMEM((1,), jnp.int32),
         mask_smem=pltpu.SMEM((1,), jnp.int32),
         previous_position_smem=pltpu.SMEM((1,), jnp.int32),
@@ -400,7 +402,7 @@ def _scalar_x_sweep(
                 c.edges_layout, edge_scalars_vmem, block, width, rows
             )
             x_es = x * edge_scalars_block
-            h = None
+            h: jax.Array | None = None
             for zi, ((_, yi, v),) in zi_group:
                 dz_zi = dz_plane[zi, rows, :]
                 term = y_of[zi] * dz_zi
@@ -408,6 +410,7 @@ def _scalar_x_sweep(
                 dy_col = jnp.sum(x_es * dz_zi, axis=-1, keepdims=True)
                 dy_col = dy_col if v == 1.0 else v * dy_col
                 dy_tile = jnp.where(dy_lane == yi, dy_col, dy_tile)
+            assert h is not None, "a zi group has at least one path"
             edges.store_edge_scalars(
                 c.edges_layout, d_edge_scalars_vmem, block, x * h, rows
             )
@@ -517,6 +520,7 @@ class _MessagePassingBwdKernel:
 
         channels_padded = round_up(channels, num_lanes)
         bwd_config = params.bwd_config
+        assert bwd_config is not None, "params.__post_init__ defaults bwd_config"
         lane_tile = min(channels_padded, num_lanes)
         x_dim_padded = round_up(x_dim, num_sublanes)
 
@@ -655,7 +659,7 @@ class _MessagePassingBwdKernel:
                 edge_is_real, n_edge_blocks, edge_block_size
             )
         else:
-            block_order = np.zeros((1,), np.int32)  # unread: index maps stay static
+            block_order = jnp.zeros((1,), jnp.int32)  # unread: index maps stay static
             n_walked_blocks = np.int32(n_edge_blocks)
         n_walked_blocks = jnp.reshape(n_walked_blocks.astype(jnp.int32), (1,))
 

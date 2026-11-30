@@ -14,27 +14,15 @@
 
 """Fused message-passing convolution kernels written in Pallas."""
 
-# Mosaic GPU is unavailable on jaxlib builds without CUDA support, and this
-# module is imported unconditionally by `e3j.core`. Keep `import e3j` working
-# there by exposing stubs that fail only when actually used.
-try:
-    from e3j.pallas_ops.convolution.mosaic_gpu import (
-        PallasMosaicGPUMessagePassingConvolutionBwdConfig,
-        PallasMosaicGPUMessagePassingConvolutionFwdConfig,
-        PallasMosaicGPUMessagePassingConvolutionParams,
-        convolution_mosaic_gpu,
-    )
-except ImportError as exc:  # pragma: no cover - depends on the jaxlib build
-
-    def _mosaic_gpu_unavailable(*_args, _error=exc, **_kwargs):
-        raise NotImplementedError(
-            "Pallas Mosaic GPU is unavailable in this jaxlib build"
-        ) from _error
-
-    PallasMosaicGPUMessagePassingConvolutionParams = _mosaic_gpu_unavailable  # type: ignore[assignment]
-    PallasMosaicGPUMessagePassingConvolutionFwdConfig = _mosaic_gpu_unavailable  # type: ignore[assignment]
-    PallasMosaicGPUMessagePassingConvolutionBwdConfig = _mosaic_gpu_unavailable  # type: ignore[assignment]
-    convolution_mosaic_gpu = _mosaic_gpu_unavailable  # type: ignore[assignment]
+# The Mosaic GPU parameter classes are plain pydantic models, so they are real
+# types on every jaxlib build; the kernels themselves are stubbed by
+# `.mosaic_gpu` where its bindings are missing.
+from e3j.pallas_ops.convolution.mosaic_gpu import (
+    PallasMosaicGPUMessagePassingConvolutionBwdConfig,
+    PallasMosaicGPUMessagePassingConvolutionFwdConfig,
+    PallasMosaicGPUMessagePassingConvolutionParams,
+    convolution_mosaic_gpu,
+)
 
 __all__ = [
     "PallasMosaicGPUMessagePassingConvolutionParams",

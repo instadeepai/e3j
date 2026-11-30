@@ -26,6 +26,9 @@ ops = [
     "e3j_ops == 0.1.3",
     "pybind11 >= 2.13.6"
 ]
+# The mosaic-TPU kernels target the Pallas ref API of jax 0.12. They still
+# import on any jax -- `import e3j` must not need the extra -- and refuse to run
+# where that API is missing, see `e3j.pallas_ops.require_pallas`.
 pallas = [
     "jax >= 0.12.0",
     "flax >= 0.12.9",
@@ -68,6 +71,10 @@ dev = [
     # Keep in sync with the `ruff-pre-commit` rev in .pre-commit-config.yaml, so
     # a local `ruff` run matches the hook.
     "ruff == 0.17.3",
+    # The `pyrefly` pre-commit hook runs this copy, via `uv run --no-sync`.
+    "pyrefly == 1.5.0",
+    # PyYAML ships no stubs: without these, `import yaml` is an untyped import.
+    "types-PyYAML == 6.0.12.20261122",
     "pybind11 >= 2.13.6",
     "wheel>=0.45.1,<0.47.0",
 ]
@@ -90,6 +97,26 @@ members = ["lib/*"]
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[tool.pyrefly]
+# Settings live here so `uv run pyrefly check`, the `pyrefly` pre-commit hook and
+# an editor's Pyrefly language server all check the same tree. The preset only
+# ratchets up: `default` is clean today, and `strict` would be an annotation
+# campaign of its own.
+preset = "default"
+# The oldest supported version, like `target-version` in `[tool.ruff]`: checking
+# must not depend on which interpreter happens to be synced.
+python-version = "3.12"
+project-includes = ["src", "tests"]
+search-path = ["src", "tests"]
+# Sphinx config and Manim animation scripts: not part of the package, and Manim
+# is not a project dependency.
+project-excludes = ["docs"]
+# `e3j_ops` is the CUDA extension `make e3j_ops` builds, so it only exists where
+# someone built it; the code guards its imports.
+ignore-missing-imports = [
+    "e3j_ops",
+]
 
 [tool.ruff]
 target-version = "py312"

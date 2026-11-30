@@ -199,6 +199,7 @@ class TestSymmetricContractionGolden:
         with jax.default_matmul_precision("highest"):
             y = module.apply(module.init(key, feats, index), feats, index)
 
+        assert isinstance(y, jax.Array)
         assert y.shape == (self.batch_size, self.num_channels, 4)
         assert_allclose(float(jnp.sum(y)), 10.716981, atol=1e-3)
         assert_allclose(float(jnp.sum(y**2)), 337.169312, atol=1e-2)
@@ -507,17 +508,21 @@ class TestSymmetricContractionWeightOptions:
             **kwargs,
         )
         sub = {"params": params["params"]["LinearIndexwise_0"]}
-        return linear.apply(sub, method=lambda m: m.weights)
+        weights = linear.apply(sub, method=lambda m: m.weights)
+        assert isinstance(weights, list | tuple)
+        return [jnp.asarray(w) for w in weights]
 
     @pytest.mark.parametrize("rescale_gradients", [False, True])
-    def test_matches_core(self, args, inputs, rescale_gradients):
+    def test_matches_core(
+        self, args, inputs: tuple[jax.Array, jax.Array], rescale_gradients
+    ):
         """The output is the core's on the matching `LinearIndexwise` weights."""
         module = SymmetricContraction(*args, rescale_gradients=rescale_gradients)
         params = module.init(random.key(0), *inputs)
         weights = self.raw_weights(module, params, rescale_gradients=rescale_gradients)
         assert_allclose(module.apply(params, *inputs), module.core(*inputs, weights))
 
-    def test_defaults_unchanged(self, args, inputs):
+    def test_defaults_unchanged(self, args, inputs: tuple[jax.Array, jax.Array]):
         """Defaults are `FAN_IN` with rescaling: same params and outputs as before."""
         module = SymmetricContraction(*args)
         explicit = SymmetricContraction(
@@ -539,11 +544,14 @@ class TestSymmetricContractionWeightOptions:
         shapes = lambda p: jax.tree.map(jnp.shape, p)  # noqa: E731
         assert shapes(p_rescaled) == shapes(p_raw)
         # the same params are interpreted differently
-        assert not jnp.allclose(
-            rescaled.apply(p_rescaled, *inputs), raw.apply(p_rescaled, *inputs)
-        )
+        y_rescaled = rescaled.apply(p_rescaled, *inputs)
+        y_raw = raw.apply(p_rescaled, *inputs)
+        assert isinstance(y_rescaled, jax.Array) and isinstance(y_raw, jax.Array)
+        assert not jnp.allclose(y_rescaled, y_raw)
 
-    def test_initializer_requires_no_rescaling(self, args, inputs):
+    def test_initializer_requires_no_rescaling(
+        self, args, inputs: tuple[jax.Array, jax.Array]
+    ):
         """An initializer with rescaling fails as in `LinearIndexwise`."""
         init = jax.nn.initializers.normal(0.1)
         module = SymmetricContraction(*args, kernel_init=init, rescale_gradients=True)
@@ -553,7 +561,7 @@ class TestSymmetricContractionWeightOptions:
         params = module.init(random.key(0), *inputs)
         stored = params["params"]["LinearIndexwise_0"]
         weights = [
-            stored[f"weight{i}_{b.l}_{b.p}"]
+            jnp.asarray(stored[f"weight{i}_{b.l}_{b.p}"])
             for i, b in enumerate(module.core.linear_blocks)
         ]
         assert_allclose(module.apply(params, *inputs), module.core(*inputs, weights))
@@ -567,3 +575,40 @@ def test_module_hashes_and_pickles_with_options():
     assert hash(module) != hash(
         SymmetricContraction("0e + 1o", 2, "0e + 1o", 2, 4, "LEADING_CHANNELS")
     )
+
+
+class TestSymmetricContractionIrrepsInput:
+    """Irreps are read as `O3Space`, `e3nn.Irreps` or a string, interchangeably."""
+
+    @pytest.mark.parametrize(
+        ("source_irreps", "keep_irrep_out"),
+        [
+            ("2x0e + 1x1o", "1x1o"),
+            (e3nn.Irreps("2x0e + 1x1o"), e3nn.Irreps("1x1o")),
+            (O3Space("2x0e + 1x1o"), O3Space("1x1o")),
+        ],
+    )
+    def test_irreps_input(self, source_irreps, keep_irrep_out):
+        """The module matches one built from the normalised irreps strings."""
+        kwargs = dict(
+            correlation=2,
+            num_species=3,
+            num_channels=2,
+            layout="TRAILING_CHANNELS",
+        )
+        module = SymmetricContraction(
+            source_irreps=source_irreps, keep_irrep_out=keep_irrep_out, **kwargs
+        )
+        reference = SymmetricContraction(
+            source_irreps="2x0e + 1x1o", keep_irrep_out="1x1o", **kwargs
+        )
+        assert module.target == reference.target
+        assert module.core.linear.blocks == reference.core.linear.blocks
+        key = random.key(0)
+        feats = random.normal(key, (4, module.core.source.dim, 2))
+        index = random.choice(key, 3, (4,))
+        params = module.init(key, feats, index)
+        assert_allclose(
+            module.apply(params, feats, index),
+            reference.apply(params, feats, index),
+        )

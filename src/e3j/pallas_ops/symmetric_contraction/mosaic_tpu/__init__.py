@@ -20,6 +20,7 @@ import jax
 import jax.numpy as jnp
 from jax.custom_derivatives import SymbolicZero
 
+from e3j.pallas_ops import require_pallas
 from e3j.pallas_ops.symmetric_contraction.common.batching import vmappable
 from e3j.pallas_ops.symmetric_contraction.common.params import validate_operands
 from e3j.pallas_ops.symmetric_contraction.common.plan import build_plan, fold_weights
@@ -65,6 +66,7 @@ def symmetric_contraction_pallas_mosaic_tpu(
     Returns:
         ``(batch, target.dim, mul)`` output.
     """
+    require_pallas()
     weights = list(weights)
     validate_operands(x1, index, weights, params)
     # The kernels slice in float32 (8, 128) tiles.

@@ -56,6 +56,7 @@ def _tensor_product_kernel_mosaic_gpu_fwd(
     faster, but would make the SMEM footprint grow with `z_dim`.
     """
     config = params.fwd_config
+    assert config is not None, "params.__post_init__ defaults fwd_config"
     shapes = validate_operands(x, y, params)
     channel_block = resolve_channel_block(shapes.channels, config.channel_block)
     rows_per_block = resolve_rows_per_block(shapes.batch, config.rows_per_block)
@@ -108,6 +109,7 @@ def _tensor_product_kernel_mosaic_gpu_fwd(
                 total = None
                 for xi, paths in coef_by_zi_then_xi.get(zi, ()):
                     weight = sum_terms(value * y_values[yi] for yi, value in paths)
+                    assert weight is not None, "a (zi, xi) group has one path at least"
                     total = add_term(total, weight * x_rows[xi])
                 z_gmem[row, zi, channel_slice] = zero_row if total is None else total
 

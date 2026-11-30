@@ -84,8 +84,6 @@ class Harmonics:
             for mul, irrep_out in self.target
         ]
         self.polynomial = Polynomial.concat(Ys)
-        # hack to avoid matvec prior to exponentiation
-        self.polynomial.basis = "harmonics"
         self.normalize = normalize
         self.normalization = normalization
         self.real = real

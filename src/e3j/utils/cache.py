@@ -13,7 +13,13 @@
 # limitations under the License.
 
 
-class cache:
+from collections.abc import Callable
+from typing import Any, Generic, TypeVar, overload
+
+R = TypeVar("R")
+
+
+class cache(Generic[R]):
     """A writable cache descriptor.
 
     Should behave like `functools.cache` with additional setter suport.
@@ -35,13 +41,19 @@ class cache:
     fail even with `jax.lax.stop_gradient`).
     """
 
-    def __init__(self, getter):
+    def __init__(self, getter: Callable[[Any], R]) -> None:
         self.getter = getter
         self.name = getter.__name__
         self._name = "_" + self.name
         self.__doc__ = getter.__doc__
 
-    def __get__(self, obj, objtype=None):
+    @overload
+    def __get__(self, obj: None, objtype: type | None = None) -> "cache[R]": ...
+
+    @overload
+    def __get__(self, obj: Any, objtype: type | None = None) -> R: ...
+
+    def __get__(self, obj: Any, objtype: type | None = None) -> "cache[R] | R":
         if obj is None:
             return self
         cached = getattr(obj, self._name)
@@ -52,10 +64,10 @@ class cache:
             setattr(obj, self._name, attr)
             return attr
 
-    def __set_name__(self, obj, name):
+    def __set_name__(self, obj: type, name: str) -> None:
         self.name = name
         self._name = "_" + name
         setattr(obj, self._name, None)
 
-    def __set__(self, obj, value):
+    def __set__(self, obj: Any, value: R) -> None:
         setattr(obj, self._name, value)

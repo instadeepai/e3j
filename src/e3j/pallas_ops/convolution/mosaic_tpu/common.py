@@ -19,8 +19,10 @@ This walks the block's edges in chunks and, at each group boundary,
 closes the open group's segment, accumulates and flushes it.
 """
 
+from __future__ import annotations
+
 from collections.abc import Callable
-from typing import Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 import jax
 import jax.numpy as jnp
@@ -29,28 +31,34 @@ from jax.experimental.pallas import tpu as pltpu
 
 from e3j.pallas_ops.utils.named_scope import named_scope
 
+if TYPE_CHECKING:
+    # The class Pallas actually passes for a ref, and only used in annotations:
+    # `jax.experimental.hijax` exports it from jax 0.8.3 on, while a base
+    # install may be older, so importing it here would make `import e3j` need
+    # the `pallas` extra. See `e3j.pallas_ops.require_pallas` for the runtime
+    # gate.
+    from jax.experimental.hijax import TransformedRef
+
 
 class WalkScratch(NamedTuple):
-    transition_mask: pl.MemoryRef  # (1,) i32: remaining within-chunk transitions
-    open_segment_start: pl.MemoryRef  # (1,) i32: start of the still-open segment
+    transition_mask: TransformedRef  # (1,) i32: remaining within-chunk transitions
+    open_segment_start: TransformedRef  # (1,) i32: start of the still-open segment
 
 
 class FlushBuffers(NamedTuple):
-    dst_hbm: pl.MemoryRef  # (n_rows, planes, width): shared across cores
-    stage_vmem: pl.MemoryRef  # (slots, planes, width): flush staging rows, a ring
-    accumulator_vmem: (
-        pl.MemoryRef
-    )  # (planes, rows_per_chunk, width): open-group partials
-    flush_pending: pl.MemoryRef  # (slots,) i32: async flush in flight?
-    semaphore: pltpu.SemaphoreType  # (slots,) DMA semaphores for the async flush
-    boundary_hbm: pl.MemoryRef  # (num_cores, 2, planes, width): straddling groups
-    flush_count: pl.MemoryRef  # (1,) i32: flushes done by this core
+    dst_hbm: TransformedRef  # (n_rows, planes, width): shared across cores
+    stage_vmem: TransformedRef  # (slots, planes, width): flush staging rows, a ring
+    accumulator_vmem: TransformedRef  # (planes, rows_per_chunk, width): partials
+    flush_pending: TransformedRef  # (slots,) i32: async flush in flight?
+    semaphore: TransformedRef  # (slots,) DMA semaphores for the async flush
+    boundary_hbm: TransformedRef  # (num_cores, 2, planes, width): straddling groups
+    flush_count: TransformedRef  # (1,) i32: flushes done by this core
     channel_slice: Any = slice(None)  # channel range this pass owns, full by default
 
 
-def sum_rows(accumulator: pl.MemoryRef) -> jax.Array:
+def sum_rows(accumulator: TransformedRef) -> jax.Array:
     """`accumulator.sum(axis=1)` as strided sublane loads instead of sublane rotates."""
-    planes, rows, width = accumulator.shape
+    planes, rows, width = (cast("int", n) for n in accumulator.shape)
     if width != 128:  # Mosaic only lowers the strided load on 128-lane rows
         return jnp.sum(accumulator[:, :, :], axis=1)
     flat = accumulator.reshape(planes * rows, width)
@@ -131,9 +139,9 @@ def sorted_reduce_and_flush(
     cell_position: jax.Array,  # (rows_per_chunk, width): within-chunk key position of each cell
     present_planes: list[int],  # leading-axis planes of source/accumulator to scatter
     source: jax.Array,  # (planes, n_chunks*rows_per_chunk, width): per-edge plane
-    accumulator: pl.MemoryRef,  # (planes_padded, rows_per_chunk, width): open-group partials
+    accumulator: TransformedRef,  # (planes_padded, rows_per_chunk, width): open-group partials
     flush_one: Callable[[jax.Array], None],  # close + emit one group given its key
-    open_key: pl.MemoryRef,  # (1,) i32 SHARED carry: open group id (caller inits -1, reads after)
+    open_key: TransformedRef,  # (1,) i32 SHARED carry: open group id (caller inits -1, reads after)
     scratch: WalkScratch,  # the two private loop-carry cells
     edges_per_row: int = 1,  # keys packed per row: 1 = dense, LANES//channels = packed
     fast_span: int = 1,  # chunks per single-group fast path (1 = off)
@@ -142,7 +150,7 @@ def sorted_reduce_and_flush(
     # rows_per_chunk: source/accumulator sublane rows per chunk (the scatter target's height).
     # n_chunks: main-loop count -- source axis 1 spans n_chunks*rows_per_chunk edges.
     # keys_per_chunk: sorted keys per chunk = transition-bitmask width.
-    rows_per_chunk = accumulator.shape[1]
+    rows_per_chunk = cast("int", accumulator.shape[1])
     assert cell_position.shape[0] == rows_per_chunk, (
         "cell_position must have one row per accumulator sublane row"
     )

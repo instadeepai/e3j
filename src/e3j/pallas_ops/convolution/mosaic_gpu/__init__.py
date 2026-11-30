@@ -20,7 +20,22 @@ from e3j.pallas_ops.convolution.mosaic_gpu.params import (
     PallasMosaicGPUMessagePassingConvolutionParams,
     y_parity_signs,
 )
-from e3j.pallas_ops.convolution.mosaic_gpu.primitives import convolution_mosaic_gpu
+
+# Only the kernels need jaxlib's Mosaic GPU bindings; the parameter classes
+# above are plain pydantic models, so they stay importable on a build without
+# them. `e3j.core` imports this package unconditionally, so stub the entry
+# point rather than let the import fail there.
+try:
+    from e3j.pallas_ops.convolution.mosaic_gpu.primitives import (
+        convolution_mosaic_gpu,
+    )
+except ImportError as exc:  # pragma: no cover - depends on the jaxlib build
+
+    def convolution_mosaic_gpu(*_args, _error=exc, **_kwargs):
+        raise NotImplementedError(
+            "Pallas Mosaic GPU is unavailable in this jaxlib build"
+        ) from _error
+
 
 __all__ = [
     "convolution_mosaic_gpu",

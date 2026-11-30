@@ -14,6 +14,7 @@
 
 import dataclasses
 import functools
+from typing import Any, cast
 
 import e3nn_jax as e3nn
 import flax.linen as nn
@@ -22,7 +23,9 @@ from jax.nn.initializers import Initializer
 
 from e3j.core.linear import LinearBlock
 from e3j.core.linear_indexwise import LinearIndexwise as _LinearIndexwiseCore
+from e3j.spaces.o3 import O3Space
 from e3j.utils.config import config
+from e3j.utils.irreps import IrrepsLike, as_irreps
 from e3j.utils.options import Layout, LinearIndexwiseInitialization
 from e3j.utils.weights_initialization import _get_weights_std_and_scaling
 
@@ -55,8 +58,8 @@ class LinearIndexwise(nn.Module):
     :class:`e3j.core.LinearIndexwise`.
     """
 
-    source_irreps: str
-    target_irreps: str
+    source_irreps: IrrepsLike
+    target_irreps: IrrepsLike
     num_indices: int
     num_channels: int | None = None
     layout: str | Layout = dataclasses.field(default_factory=lambda: config().layout)
@@ -64,12 +67,12 @@ class LinearIndexwise(nn.Module):
     rescale_gradients: bool = True
 
     @property
-    def source(self):
-        return e3nn.Irreps(self.source_irreps)
+    def source(self) -> e3nn.Irreps:
+        return as_irreps(self.source_irreps)
 
     @property
-    def target(self):
-        return e3nn.Irreps(self.target_irreps)
+    def target(self) -> e3nn.Irreps:
+        return as_irreps(self.target_irreps)
 
     @functools.cached_property
     def core(self) -> _LinearIndexwiseCore:

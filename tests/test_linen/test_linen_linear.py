@@ -20,6 +20,7 @@ from jax import numpy as jnp
 from jax import random
 
 from e3j.linen.linear import Linear
+from e3j.spaces import O3Space
 
 
 class _TestLinear:
@@ -169,3 +170,27 @@ class TestLinearTrailing(_TestLinear):
     batch_size = 10
     layout = "TRAILING_CHANNELS"
     channels = (64, 32)
+
+
+class TestLinearIrrepsInput:
+    """Irreps are read as `O3Space`, `e3nn.Irreps` or a string, interchangeably."""
+
+    @pytest.mark.parametrize(
+        ("source", "target"),
+        [
+            ("2x0e + 2x1o", "2x0e"),
+            (e3nn.Irreps("2x0e + 2x1o"), e3nn.Irreps("2x0e")),
+            (O3Space("2x0e + 2x1o"), O3Space("2x0e")),
+        ],
+    )
+    def test_irreps_input(self, source, target):
+        """The module matches one built from the normalised irreps strings."""
+        kwargs = dict(layout="TRAILING_CHANNELS", channels=(2, 3))
+        module = Linear(source, target, **kwargs)
+        reference = Linear("2x0e + 2x1o", "2x0e", **kwargs)
+        assert module.source == reference.source
+        assert module.target == reference.target
+        assert module.blocks == reference.blocks
+        x = random.normal(random.key(0), (5, module.source.dim, 2))
+        params = module.init(random.key(0), x)
+        assert_allclose(module.apply(params, x), reference.apply(params, x))

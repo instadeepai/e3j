@@ -22,7 +22,7 @@ from conftest import assert_allclose
 
 import e3j
 from e3j.core.convolution import Convolution
-from e3j.ops.coef import Coef4D
+from e3j.ops.coef import Coef4D, numpy_dtype
 from e3j.utils.options import Layout, TensorProduct
 from e3j.utils.sparse import narrow_index_dtype
 
@@ -135,9 +135,9 @@ class _TestConvolution:
             module.source[1].dim,
             module.source[2].dim,
         )
-        assert np.dtype(coef.idx.dtype) == np.dtype(coef.idx_dtype)
-        assert np.dtype(coef.idx_dtype) == np.dtype(narrow_index_dtype(bounds))
-        assert np.dtype(coef.val.dtype) == np.dtype(coef.val_dtype)
+        assert np.dtype(coef.idx.dtype) == numpy_dtype(coef.idx_dtype)
+        assert numpy_dtype(coef.idx_dtype) == np.dtype(narrow_index_dtype(bounds))
+        assert np.dtype(coef.val.dtype) == numpy_dtype(coef.val_dtype)
 
         # Indices stay in bounds and the scalar column routes via mix_indices.
         assert int(coef.idx.min()) >= 0
@@ -148,7 +148,7 @@ class _TestConvolution:
 
         # Packing preserves the index dtype through a round-trip.
         unpacked = Coef4D.unpack(coef.pack_jax(), val_dtype=coef.val_dtype)
-        assert np.dtype(unpacked.idx.dtype) == np.dtype(coef.idx_dtype)
+        assert np.dtype(unpacked.idx.dtype) == numpy_dtype(coef.idx_dtype)
 
     def test_equivariance(self, module, inputs, graph, rotations):
         """Convolution commutes with SO3 acting on node and edge features."""
@@ -166,7 +166,12 @@ class _TestConvolution:
         )
         self.assert_zero(gfx - fgx)
 
-    def test_avg_num_neighbors(self, module, inputs, graph):
+    def test_avg_num_neighbors(
+        self,
+        module,
+        inputs: tuple[jnp.ndarray, jnp.ndarray, jnp.ndarray],
+        graph,
+    ):
         """`avg_num_neighbors` divides the summed messages by a constant."""
         senders, receivers = graph
         avg = 3.0

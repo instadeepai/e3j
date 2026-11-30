@@ -127,7 +127,7 @@ CONVOLUTION_BWD_OBJ = \
 
 #### RULES ###############################################
 
-.PHONY: cutest pytest test_mosaic_tpu test_mosaic_tpu_single_device test_mosaic_tpu_multi_devices test_mosaic_tpu_fast test clean uv e3j_ops docs
+.PHONY: cutest pytest test_mosaic_tpu test_mosaic_tpu_single_device test_mosaic_tpu_multi_devices test_mosaic_tpu_fast test typecheck clean uv e3j_ops docs
 
 #=== Static libraries builds ===
 
@@ -210,6 +210,13 @@ test_mosaic_tpu:
 	$(MAKE) test_mosaic_tpu_multi_devices
 
 test: $(CU_TEST) pytest
+
+#=== Type checking ===
+
+# `--no-sync` like the pre-commit hook: check the synced environment instead of
+# resyncing (and pruning the groups) it.
+typecheck:
+	uv run --no-sync pyrefly check
 
 #=== Package build ===
 

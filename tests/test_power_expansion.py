@@ -65,6 +65,7 @@ class _TestPowerExpansion:
         if self.keep_ir_out is not None:
             irreps = set(rep for _, rep in O3Space(self.keep_ir_out))
         else:
+            assert self.l_max is not None
             irreps = set(rep for _, rep in irrep_range(self.l_max, True))
         # Check that all targets are within output filter
         for tgt in module.target:

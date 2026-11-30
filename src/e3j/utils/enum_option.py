@@ -26,11 +26,11 @@ class EnumOption(Enum):
     """
 
     @classmethod
-    def _missing_(cls, key: Any) -> Self | None:
+    def _missing_(cls, value: Any) -> Self | None:
         # fall back to case-insensitive name lookup, so member names are
         # accepted wherever the enum value is expected.
-        if isinstance(key, str):
-            return cls.__members__.get(key.upper())
+        if isinstance(value, str):
+            return cls.__members__.get(value.upper())
         return None
 
     @classmethod

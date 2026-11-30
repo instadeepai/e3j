@@ -83,6 +83,7 @@ def _convolution_kernel_mosaic_gpu_fwd(
         `(n_nodes, z_dim, channels)` summed messages.
     """
     config = params.fwd_config
+    assert config is not None, "params.__post_init__ defaults fwd_config"
     shapes = validate_operands(
         node_features, edge_features, edge_scalars, senders, receivers, params
     )
@@ -160,7 +161,7 @@ def _convolution_kernel_mosaic_gpu_fwd(
 
                 accumulator = list(accumulator)
                 for zi, by_xi in coef_by_zi_then_xi:
-                    message = None
+                    message: jax.Array | None = None
                     for xi, paths in by_xi:
                         # Combine the scalar coefficients first, then do a
                         # single vector FMA per (zi, xi). Both sums start from
@@ -171,6 +172,7 @@ def _convolution_kernel_mosaic_gpu_fwd(
                             weight += value * y_scalars[yi]
                         term = weight * x_rows[xi]
                         message = term if message is None else message + term
+                    assert message is not None, "a zi group has one xi path at least"
                     mixing = plgpu.load(
                         s_smem.at[scalar_of_output[zi]], layout=row_layout
                     )

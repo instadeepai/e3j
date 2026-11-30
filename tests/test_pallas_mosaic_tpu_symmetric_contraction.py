@@ -187,7 +187,7 @@ KERNEL_CASES = (
 @mosaic_tpu
 @pytest.mark.usefixtures("require_tpu")
 @pytest.mark.parametrize(("case", "shape", "block"), KERNEL_CASES)
-def test_kernel_matches_reference(case, shape, block):
+def test_kernel_matches_reference(case: tuple[str, int, str], shape, block):
     """Output and both cotangents of the kernel match the pure-JAX reference."""
     batch, mul, num_species = shape
     params, x, w, species = _kernel_inputs(*case, batch, mul, num_species)
@@ -321,6 +321,7 @@ def test_vmap_precompiles_device_free(batch=64, mul=128, num_species=3):
     run = _vmapped_grad(symmetric_contraction_pallas_mosaic_tpu, params)
     with jax.sharding.set_mesh(mesh):
         hlo = jax.jit(run).lower(*args).compile().as_text()
+    assert hlo is not None
 
     assert re.search(r"num_partitions=%d\b" % mesh.size, hlo)
     rows = lanes * batch
@@ -348,6 +349,7 @@ def test_nested_vmap_shards_the_divisible_axis_device_free(batch=64, mul=128):
     run = _vmapped_grad(symmetric_contraction_pallas_mosaic_tpu, params)
     with jax.sharding.set_mesh(mesh):
         hlo = jax.jit(jax.vmap(run)).lower(*args).compile().as_text()
+    assert hlo is not None
     assert re.search(r"num_partitions=%d\b" % mesh.size, hlo)
     rows = v[1] * batch
     pattern = r"= f32\[%d,%d,128\]\S* custom-call\(.*tpu_custom_call"

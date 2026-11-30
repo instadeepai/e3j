@@ -23,7 +23,7 @@ from e3j.core.symmetric_contraction import (
     SymmetricContraction as _CoreSymmetricContraction,
 )
 from e3j.linen.linear_indexwise import LinearIndexwise
-from e3j.spaces import O3Space
+from e3j.spaces import O3Space, O3SpaceLike
 from e3j.utils import Config
 from e3j.utils.config import config
 from e3j.utils.options import Layout, LinearIndexwiseInitialization
@@ -38,9 +38,9 @@ class SymmetricContraction(nn.Module):
     :class:`e3j.core.SymmetricContraction`.
     """
 
-    source_irreps: str
+    source_irreps: O3SpaceLike
     correlation: int
-    keep_irrep_out: str
+    keep_irrep_out: O3SpaceLike
     num_species: int
     num_channels: int
     layout: Layout | str

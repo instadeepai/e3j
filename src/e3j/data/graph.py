@@ -44,7 +44,9 @@ def is_dummy_edge(sender: Array, receiver: Array) -> Array:
     return is_dummy_index(sender) | is_dummy_index(receiver)
 
 
-def _check_endpoint_arrays(num_nodes: int, sender: Array, receiver: Array) -> None:
+def _check_endpoint_arrays(
+    num_nodes: int | np.integer, sender: Array, receiver: Array
+) -> None:
     """Check `num_nodes`, rank, shape and dtype, which are static under tracing."""
     if isinstance(num_nodes, bool) or not isinstance(num_nodes, (int, np.integer)):
         raise TypeError(
@@ -70,14 +72,18 @@ def _check_endpoint_arrays(num_nodes: int, sender: Array, receiver: Array) -> No
 
 
 def _check_endpoint_values(
-    num_nodes: int, sender: Array, receiver: Array, *, sorted_by: GraphOrdering
+    num_nodes: int | np.integer,
+    sender: Array,
+    receiver: Array,
+    *,
+    sorted_by: GraphOrdering,
 ) -> None:
     """Check the bounds and the grouping order, on concrete arrays only."""
     if isinstance(sender, jax.core.Tracer) or isinstance(receiver, jax.core.Tracer):
         return
-    sender, receiver = np.asarray(sender), np.asarray(receiver)
+    sender_np, receiver_np = np.asarray(sender), np.asarray(receiver)
     dummy = int(DUMMY_INDEX)
-    for name, endpoint in (("sender", sender), ("receiver", receiver)):
+    for name, endpoint in (("sender", sender_np), ("receiver", receiver_np)):
         in_bounds = (endpoint == dummy) | ((endpoint >= 0) & (endpoint < num_nodes))
         if not np.all(in_bounds):
             bad = endpoint[~in_bounds]
@@ -88,7 +94,7 @@ def _check_endpoint_values(
     endpoint = _GROUPING_ENDPOINT.get(sorted_by)
     if endpoint is None:
         return
-    key = sender if endpoint == "sender" else receiver
+    key = sender_np if endpoint == "sender" else receiver_np
     if key.size > 1:
         # Compare adjacent pairs: `np.diff` on an unsigned key wraps, and casting
         # the whole list to `int64` to avoid that costs a copy.
@@ -122,12 +128,13 @@ class GraphCSR:
         and `transpose`) are always :data:`INDEX_DTYPE`, under x32 and x64 alike.
     """
 
-    def __init__(self, num_nodes: int, sender: Array, receiver: Array):
+    def __init__(self, num_nodes: int | np.integer, sender: Array, receiver: Array):
         sender, receiver = jnp.asarray(sender), jnp.asarray(receiver)
         _check_endpoint_arrays(num_nodes, sender, receiver)
         _check_endpoint_values(
             num_nodes, sender, receiver, sorted_by=GraphOrdering.RECEIVER
         )
+        # `np.int64` and friends are int-like for callers, not for `jnp.bincount`.
         self.num_nodes = int(num_nodes)
         self.sender = sender
         self.receiver = receiver

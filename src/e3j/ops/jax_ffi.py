@@ -20,4 +20,4 @@ The `jax.extend.ffi` is now deprecated and has been moved to `jax.ffi`, since ve
 try:
     from jax import ffi
 except ImportError:
-    from jax.extend import ffi
+    from jax.extend.ffi import ffi  # pyrefly: ignore[missing-import]  # only on jax < 0.4.31

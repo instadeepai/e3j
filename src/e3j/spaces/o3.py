@@ -13,9 +13,10 @@
 # limitations under the License.
 
 import itertools
+import numbers
 import re
 from dataclasses import dataclass
-from typing import Iterable, Self, TypeAlias, overload
+from typing import Any, Iterable, Self, TypeAlias, cast, overload
 
 import e3nn_jax as e3nn
 from jax import Array
@@ -47,14 +48,14 @@ class O3Irrep(SO3Irrep):
     p: int = 1
 
     @overload
-    def __init__(self, irreps: str): ...
+    def __init__(self, irreps: str, /): ...
     @overload
-    def __init__(self, irreps: "O3Irrep"): ...
+    def __init__(self, irreps: "O3Irrep", /): ...
     @overload
-    def __init__(self, l: int): ...
+    def __init__(self, l: int, /): ...
     @overload
-    def __init__(self, l: int, p: int): ...
-    def __init__(self, *args):
+    def __init__(self, l: int, p: int, /): ...
+    def __init__(self, *args: Any) -> None:
         if len(args) == 1:
             if isinstance(args[0], str):
                 parsed = re.findall(_IRREP_REGEX, args[0])
@@ -189,7 +190,7 @@ class O3Space(IrrepSum[O3Irrep]):
     def otimes(
         self: Self | str,
         other: Self | str,
-        target_filter: Self | str,
+        target_filter: Self | str | None = None,
         sort: bool = False,
     ) -> "O3Space":
         r"""Tensor product representation, decomposed in irreducibles by CG rules.
@@ -209,6 +210,7 @@ class O3Space(IrrepSum[O3Irrep]):
         rhs = other if isinstance(other, O3Space) else O3Space(other)
         target = None if target_filter is None else O3Space(target_filter)
 
+        keep_ir_out: set[tuple[int, int]] | None = None
         if target is not None:
             keep_ir_out = set((ir.l, ir.p) for _, ir in target)
             if any(m != 1 for m, _ in target):
@@ -222,7 +224,7 @@ class O3Space(IrrepSum[O3Irrep]):
 
             # | l1 - l2 | <= l_out <= l1 + l1
             for l_out in range(l_min, l_max + 1):
-                if target_filter is not None and (l_out, parity) not in keep_ir_out:
+                if keep_ir_out is not None and (l_out, parity) not in keep_ir_out:
                     continue
                 irreps_out.append((mul, (l_out, parity)))
 
@@ -265,6 +267,11 @@ class O3Space(IrrepSum[O3Irrep]):
         return out
 
     @classmethod
+    def _new_irrep(cls, *args: Any) -> "O3Irrep":
+        """`cls._irrep_type`, typed as the concrete irrep of this space."""
+        return cast("O3Irrep", cls._irrep_type(*args))
+
+    @classmethod
     def _parse_list(
         cls, blocks: Iterable[tuple[int, O3Irrep | tuple | str]]
     ) -> list[tuple[int, O3Irrep]]:
@@ -273,7 +280,7 @@ class O3Space(IrrepSum[O3Irrep]):
         for block in blocks:
             # e3nn.MulIrrep produced by tuple(e3nn.Irreps(...)), e.g. via Flax nn.Module cast
             if isinstance(block, e3nn.MulIrrep):
-                irrep = cls._irrep_type(block.ir.l, block.ir.p)  # type: ignore[call-arg]
+                irrep = cls._new_irrep(block.ir.l, block.ir.p)
                 out.append((block.mul, irrep))
                 continue
             # (m, O3Irrep("0e")) or (m, "0e")
@@ -282,19 +289,23 @@ class O3Space(IrrepSum[O3Irrep]):
             # (m, 0, 1)
             elif len(block) == 3:
                 mul, l, p = block
-                irrep = cls._irrep_type(l, p)
+                irrep = cls._new_irrep(l, p)
             else:
                 raise ValueError(
                     "Expecting an iterable of (mul, irrep) or (mul, l, p) blocks."
                 )
             # Check mul
-            if not isinstance(mul, int) and mul > 0:
-                raise ValueError("Multiplicity should be a positive integer")
+            if (
+                isinstance(mul, bool)
+                or not isinstance(mul, numbers.Integral)
+                or mul < 0
+            ):
+                raise ValueError("Multiplicity should be a non-negative integer")
             # Cast irrep
             if isinstance(irrep, str):
-                irrep = cls._irrep_type(irrep)
-            elif not isinstance(irrep, cls._irrep_type):
-                irrep = cls._irrep_type(*irrep)
+                irrep = cls._new_irrep(irrep)
+            elif not isinstance(irrep, O3Irrep):
+                irrep = cls._new_irrep(*irrep)
 
             out.append((int(mul), irrep))
 
@@ -303,4 +314,4 @@ class O3Space(IrrepSum[O3Irrep]):
     @classmethod
     def _parse_e3nn(cls, blocks: e3nn.Irreps) -> list[tuple[int, O3Irrep]]:
         """Helper for initialization from e3nn.Irreps object."""
-        return [(r.mul, cls._irrep_type(r.ir.l, r.ir.p)) for r in blocks]
+        return [(r.mul, cls._new_irrep(r.ir.l, r.ir.p)) for r in blocks]

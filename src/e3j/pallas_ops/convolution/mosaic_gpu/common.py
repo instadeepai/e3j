@@ -245,12 +245,14 @@ def staged_smem_bytes(
     """
     cb = channel_block
     edge_slot = shapes.x_dim * cb + shapes.y_dim_padded + shapes.num_scalars * cb
+    config = params.bwd_config if backward else params.fwd_config
+    assert config is not None, "params.__post_init__ defaults the kernel configs"
     if not backward:
-        return params.fwd_config.pipeline_depth * edge_slot * itemsize
+        return config.pipeline_depth * edge_slot * itemsize
     dy_tile_rows = -(-shapes.y_dim // DY_TILE_ROW_GRANULARITY) * DY_TILE_ROW_GRANULARITY
     node_rows = (shapes.z_dim + dy_tile_rows) * cb
     if params.bwd_grouping == options.GraphOrdering.RECEIVER:
-        depth = params.bwd_config.pipeline_depth
+        depth = config.pipeline_depth
         staged = node_rows + shapes.x_dim * cb + depth * edge_slot
     else:
         staged = node_rows + edge_slot
@@ -274,6 +276,7 @@ def plan_channel_block(
             needs to hold in shared memory doesn't fit.
     """
     config = params.bwd_config if backward else params.fwd_config
+    assert config is not None, "params.__post_init__ defaults the kernel configs"
     channel_block = resolve_channel_block(
         shapes.channels, config.channel_block, params.l_max
     )

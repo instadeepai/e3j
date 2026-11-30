@@ -16,4 +16,4 @@ from e3j.spaces.finite import Finite
 from e3j.spaces.o3 import O3Irrep, O3Space
 from e3j.spaces.so3 import SO3Irrep, SO3Space
 from e3j.spaces.space import Irrep, Space
-from e3j.spaces.space_utils import to_space
+from e3j.spaces.space_utils import O3SpaceLike, SpaceLike, to_space

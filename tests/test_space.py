@@ -61,14 +61,20 @@ class _TestO3Irrep:
         other = "1o"
         self_to_e3nn = e3nn.Irrep(self.irrep.l, self.irrep.p)
         result = [(ir.l, ir.p) for _, ir in self.irrep * O3Irrep(other)]
-        expect = [(ir.l, ir.p) for ir in self_to_e3nn * e3nn.Irrep(other)]
+        # e3nn_jax's `IntoIrrep` alias omits `str`, which `Irrep.__init__`
+        # documents and handles: `Irrep("1o")` is the public string form.
+        other_e3nn = e3nn.Irrep(other)  # pyrefly: ignore[bad-argument-type]
+        expect = [(ir.l, ir.p) for ir in self_to_e3nn * other_e3nn]
         assert all(ir1 == ir2 for ir1, ir2 in zip(expect, result))
 
     def test_mul_3e(self):
         other = "3e"
         self_to_e3nn = e3nn.Irrep(self.irrep.l, self.irrep.p)
         result = [(ir.l, ir.p) for _, ir in self.irrep * O3Irrep(other)]
-        expect = [(ir.l, ir.p) for ir in self_to_e3nn * e3nn.Irrep(other)]
+        # e3nn_jax's `IntoIrrep` alias omits `str`, which `Irrep.__init__`
+        # documents and handles: `Irrep("3e")` is the public string form.
+        other_e3nn = e3nn.Irrep(other)  # pyrefly: ignore[bad-argument-type]
+        expect = [(ir.l, ir.p) for ir in self_to_e3nn * other_e3nn]
         assert all(ir1 == ir2 for ir1, ir2 in zip(expect, result))
 
     def test_eq(self):

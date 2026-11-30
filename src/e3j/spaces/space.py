@@ -15,6 +15,8 @@
 import abc
 from dataclasses import dataclass
 from typing import (
+    TYPE_CHECKING,
+    Any,
     ClassVar,
     Generic,
     Iterator,
@@ -27,6 +29,11 @@ from typing import (
 )
 
 import numpy as np
+
+if TYPE_CHECKING:
+    # `e3j.arrays` imports this module, so the wrapper is a forward reference
+    # here: `Space._array_type` holds the `Array[Space]` subclass.
+    from e3j.arrays.array import Array
 
 
 @dataclass
@@ -43,6 +50,15 @@ class Irrep(abc.ABC):
         The actual :class:`Space` interface of an irreducible representation
         is defined on `IrrepSum([(1, irrep)])`, see :class:`IrrepSum`.
     """
+
+    # Not abstract: a dataclass subclass may still rely on a generated init.
+    def __init__(self, *args: Any, **kwargs: Any) -> None:  # noqa: B027
+        """Group-specific: subclasses parse their own arguments.
+
+        `SO3Irrep` takes `l` (int, string or irrep), `O3Irrep` takes `l` and an
+        optional parity. Declared here so that `cls._irrep_type(...)` calls in
+        the generic parsing helpers type-check.
+        """
 
     @property
     @abc.abstractmethod
@@ -66,7 +82,17 @@ IrrepT = TypeVar("IrrepT", bound=Irrep)
 class Space(abc.ABC):
     """Base class for G-representations, a.k.a. G-spaces."""
 
-    _array_type: ClassVar[type["Array"]]  # noqa: F821
+    # Quoted: this annotation is evaluated at class creation, and `Array` is
+    # only imported for type checking.
+    _array_type: ClassVar[type["Array"]]
+
+    # Not abstract: a subclass may rely on a generated or custom constructor.
+    def __init__(self, *args: Any, **kwargs: Any) -> None:  # noqa: B027
+        """Group-specific: subclasses parse their own arguments.
+
+        `O3Space`/`SO3Space` take blocks or an e3nn string, `Finite` a cardinal.
+        Declared here so that `space.__class__(...)` calls type-check.
+        """
 
     @property
     @abc.abstractmethod
@@ -75,6 +101,10 @@ class Space(abc.ABC):
         raise NotImplementedError(
             "Space is an abstract base class, use e.g. O3Space instead."
         )
+
+    @abc.abstractmethod
+    def __iter__(self) -> Iterator[tuple[int, Irrep]]:
+        """Yield `(multiplicity, irrep)` blocks."""
 
     @abc.abstractmethod
     def slices(self) -> list[slice]: ...
@@ -92,6 +122,8 @@ class IrrepSum(Space, abc.ABC, Generic[IrrepT]):
     be decomposed into a direct sum of simple G-modules (aka. irrep).
     """
 
+    # Not `type[IrrepT]`: `ClassVar` may not contain type variables. The
+    # subclasses know their concrete irrep and narrow it in `_new_irrep`.
     _irrep_type: ClassVar[type[Irrep]]
 
     def __init_subclass__(cls, **kwargs):
@@ -106,6 +138,11 @@ class IrrepSum(Space, abc.ABC, Generic[IrrepT]):
 
     def __init__(self, blocks: list[tuple[int, IrrepT]]):
         self.blocks = blocks
+
+    @classmethod
+    def _new_irrep(cls, *args: Any) -> Irrep:
+        """`cls._irrep_type`, as the concrete class of this space."""
+        return cls._irrep_type(*args)
 
     @property
     def dim(self) -> int:

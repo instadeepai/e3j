@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import dataclasses
+from typing import Any, cast
 
 import pytest
 from jax import random
@@ -40,7 +41,9 @@ def yaml_round_trip(tmp):
     "make",
     [
         lambda tmp: Config(**STRINGS),
-        lambda tmp: dataclasses.replace(Config(), **STRINGS),
+        # pyrefly types `replace` from the *field* types (the enum members),
+        # so it rejects the string names that `Config.__init__` casts.
+        lambda tmp: dataclasses.replace(Config(), **cast("dict[str, Any]", STRINGS)),
         yaml_round_trip,
     ],
     ids=["init", "replace", "yaml"],

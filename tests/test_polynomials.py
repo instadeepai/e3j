@@ -24,15 +24,16 @@ from e3j.core.harmonics import Harmonics
 from e3j.core.polynomials import Monomial, Polynomial
 
 
-def _quadratic_polynomial() -> Polynomial:
+def _quadratic_polynomial(coords) -> Polynomial:
     exp = np.array([[2, 0, 0], [0, 1, 1]])
-    return Polynomial(Monomial(exp, coords=np.eye(3)), np.eye(2))
+    return Polynomial(Monomial(exp, coords=coords), np.eye(2))
 
 
+@pytest.mark.parametrize("coords", [np.eye(3), None], ids=["eye", "none"])
 @pytest.mark.parametrize("batch_shape", [(), (4,), (2, 3), (0,), (2, 0)])
-def test_polynomial_custom_jvp_rank(batch_shape):
-    """The custom JVP must support any number of batch axes."""
-    p = _quadratic_polynomial()
+def test_polynomial_custom_jvp_rank(batch_shape, coords):
+    """The custom JVP must support any number of batch axes, and `coords=None`."""
+    p = _quadratic_polynomial(coords)
     size = int(np.prod(batch_shape)) * 3
     x = jnp.arange(size, dtype=jnp.float32).reshape((*batch_shape, 3)) / 10
     dx = jnp.arange(size, 2 * size, dtype=jnp.float32).reshape((*batch_shape, 3))

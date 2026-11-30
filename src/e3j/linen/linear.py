@@ -21,7 +21,7 @@ from jax.nn.initializers import Initializer
 
 from e3j.core.linear import Linear as _LinearCore
 from e3j.core.linear import LinearBlock
-from e3j.spaces.o3 import O3Space
+from e3j.spaces import O3Space, O3SpaceLike
 from e3j.utils.config import config
 from e3j.utils.options import Layout, LinearInitialization
 from e3j.utils.weights_initialization import _get_weights_std_and_scaling
@@ -50,8 +50,8 @@ class Linear(nn.Module):
     :class:`e3j.core.Linear`.
     """
 
-    source_irreps: str
-    target_irreps: str
+    source_irreps: O3SpaceLike
+    target_irreps: O3SpaceLike
     channels: tuple[int, int] = (1, 1)
     layout: str | Layout = dataclasses.field(default_factory=lambda: config().layout)
     kernel_init: Initializer | LinearInitialization | str = "FAN_IN"

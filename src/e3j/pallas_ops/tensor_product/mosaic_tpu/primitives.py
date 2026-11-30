@@ -26,6 +26,7 @@ import jax
 import jax.numpy as jnp
 from jax.sharding import PartitionSpec
 
+from e3j.pallas_ops import require_pallas
 from e3j.pallas_ops.tensor_product.mosaic_tpu.bwd import (
     _tensor_product_kernel_mosaic_tpu_bwd,
 )
@@ -37,13 +38,14 @@ from e3j.pallas_ops.tensor_product.mosaic_tpu.params import (
 )
 
 
-def _active_mesh_axes() -> tuple[object, tuple[str, ...]]:
+def _active_mesh_axes() -> tuple[jax.sharding.AbstractMesh | None, tuple[str, ...]]:
     """Return the surrounding context mesh and its axis names, or `()` if unset."""
     mesh = jax.sharding.get_abstract_mesh()
     return mesh, tuple(getattr(mesh, "axis_names", ()) or ())
 
 
-def _num_shards(mesh, axes: tuple[str, ...]) -> int:
+def _num_shards(mesh: jax.sharding.AbstractMesh | None, axes: tuple[str, ...]) -> int:
+    assert mesh is not None, "axis names come from the mesh"
     n = 1
     for name in axes:
         n *= mesh.shape[name]
@@ -52,7 +54,7 @@ def _num_shards(mesh, axes: tuple[str, ...]) -> int:
 
 def _batch_partition_spec(ndim: int, axes: tuple[str, ...]) -> PartitionSpec:
     """Shard the leading batch axis across the mesh."""
-    spec = [None] * ndim
+    spec: list[str | tuple[str, ...] | None] = [None] * ndim
     spec[0] = axes if len(axes) > 1 else axes[0]
     return PartitionSpec(*spec)
 
@@ -190,6 +192,7 @@ def tensor_product_pallas_mosaic_tpu(
     y: jax.Array,
     params: PallasMosaicTPUTensorProductParams,
 ) -> jax.Array:
+    require_pallas()
     return _fwd_vmappable(x, y, params)
 
 

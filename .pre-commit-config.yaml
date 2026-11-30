@@ -13,6 +13,21 @@ repos:
       - id: ruff-format
         name: "Code formatter"
 
+  - repo: local
+    hooks:
+      # Pyrefly has no upstream pre-commit repo, so this runs the copy the `dev`
+      # group installs (pinned there, in pyproject.toml). `--no-sync` keeps `uv`
+      # from pruning the dependency groups the environment was synced with.
+      # Settings live in `[tool.pyrefly]`.
+      - id: pyrefly
+        name: "Type checker"
+        entry: uv run --no-sync pyrefly check
+        language: system
+        # Project mode: check what `[tool.pyrefly]` includes rather than the
+        # staged files, so breaking another module is caught too.
+        pass_filenames: false
+        files: (\.py|pyproject\.toml)$
+
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v4.1.0
     hooks:

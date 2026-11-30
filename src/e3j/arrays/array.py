@@ -51,7 +51,7 @@ class Array(Generic[SpaceT]):
                     raise RuntimeError(
                         f"Space {space_type} already has an array type {space_type._array_type}, cannot assign {cls} as its array type."
                     )
-                space_type._array_type = cls  # type: ignore
+                space_type._array_type = cls
                 break
         if not hasattr(cls, "_space_type"):
             raise TypeError(
@@ -68,7 +68,7 @@ class Array(Generic[SpaceT]):
         object.__setattr__(self, "layout", layout)
         # Cast space attribute to _space_type type
         if not isinstance(space, self._space_type):
-            space = self._space_type(space)  # type: ignore
+            space = self._space_type(space)
         object.__setattr__(self, "space", space)
         # Cast input data to jax.numpy.ndarray
         if not isinstance(array, jax.Array):
@@ -159,7 +159,11 @@ class Array(Generic[SpaceT]):
             # matched against that many corresponding axes of self.array),
             # unlike every other index type which always consumes exactly
             # one axis.
-            span = k.ndim if getattr(k, "dtype", None) == bool else 1
+            span = (
+                k.ndim
+                if not isinstance(k, slice) and getattr(k, "dtype", None) == bool
+                else 1
+            )
             is_full_slice = isinstance(k, slice) and k == slice(None)
             if pos <= axis < pos + span and not is_full_slice:
                 raise ValueError(

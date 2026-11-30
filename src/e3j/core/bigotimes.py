@@ -14,15 +14,14 @@
 
 from __future__ import annotations
 
-from typing import Iterable, Literal, Optional
+from typing import Literal, Optional, Sequence
 
 import e3nn_jax as e3nn
 import jax.numpy as jnp
 import numpy as np
 
 import e3j.utils as utils
-from e3j.spaces import O3Space
-from e3j.utils.cache import cache
+from e3j.spaces import O3Space, O3SpaceLike
 from e3j.utils.irreps import irrep_range
 from e3j.utils.sparse import SparseCOO, SparseMixin, sparse_coo
 
@@ -33,15 +32,11 @@ from .tensor_product import TensorProduct
 class Bigotimes(SparseMixin):
     """Multilinear tensor products."""
 
-    @cache
-    def coef(self):
-        return self.clebsch_gordan(self.target, *self.source, self.l_max)
-
     @classmethod
     def clebsch_gordan(
         cls,
-        target: O3Space | str,
-        *sources: Iterable[str],
+        target: O3SpaceLike | None,
+        *sources: O3SpaceLike,
         l_max: int | None = None,
     ) -> Bigotimes:
         """Compute generalized CG coefficients by successive compositions.
@@ -67,8 +62,8 @@ class Bigotimes(SparseMixin):
 
     def __init__(
         self,
-        source: list[O3Space | str],
-        target: O3Space | str,
+        source: Sequence[O3SpaceLike],
+        target: O3SpaceLike | None,
         coef: SparseCOO | None = None,
         l_max: int | None = None,
         sort: bool = True,
@@ -82,6 +77,8 @@ class Bigotimes(SparseMixin):
         self.l_max = l_max
 
         if coef is not None:
+            if target is None:
+                raise ValueError("`target` is required when `coef` is given.")
             self.target = O3Space(target)
             self.coef = coef
 
@@ -92,7 +89,9 @@ class Bigotimes(SparseMixin):
                 if target is None and l_max is not None
                 else target
             )
-            tp = TensorProduct(source, target_filter, sort=False, config=config)
+            tp = TensorProduct(
+                (source[0], source[1]), target_filter, sort=False, config=config
+            )
             self.target = tp.target
             self.coef = tp.coef
 
@@ -112,9 +111,9 @@ class Bigotimes(SparseMixin):
 
     @classmethod
     def infer_target(
-        self,
-        source: tuple[str, ...],
-        target: str | None = None,
+        cls,
+        source: Sequence[O3SpaceLike],
+        target: O3SpaceLike | None = None,
         l_max: int | None = None,
         sort: bool = True,
     ) -> O3Space:

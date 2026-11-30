@@ -19,7 +19,7 @@ import jax.numpy as jnp
 from e3j import utils
 from e3j.core.filter import Filter
 from e3j.core.tensor_product import TensorProduct
-from e3j.spaces import O3Space
+from e3j.spaces import O3Space, O3SpaceLike
 from e3j.utils.irreps import irrep_range
 from e3j.utils.options import Layout, MixingMode
 
@@ -34,9 +34,9 @@ class PowerExpansion:
 
     def __init__(
         self,
-        source: str | O3Space,
+        source: O3SpaceLike,
         exponent: int,
-        target_filter: None | str | O3Space = None,
+        target_filter: None | O3SpaceLike = None,
         l_max: int | None = None,
         layout: str | Layout = "TRAILING_CHANNELS",
         config: utils.Config | None = None,
@@ -97,8 +97,9 @@ class PowerExpansion:
 
     def _final_target(self) -> O3Space:
         """Filter applied to the final, full-exponent output."""
-        if self.target_filter is not None:
-            return self.target_filter
+        target_filter = self.target_filter
+        if isinstance(target_filter, O3Space):
+            return target_filter
         l_max = self.source.l_max * self.exponent
         if self.l_max is not None:
             l_max = min(l_max, self.l_max)

@@ -73,8 +73,8 @@ class FwdScratch(NamedTuple):
     flush_pending_smem: pl.MemoryRef  # (flush_slots,) i32: async flush in flight?
     flush_count_smem: pl.MemoryRef  # (1,) i32: flushes done (first one is a partial)
     step_smem: pl.MemoryRef  # (1,) i32: pipeline steps run, selects the x_stage slot
-    gather_semaphore: pltpu.SemaphoreType  # (2,) DMA semaphores, one per x_stage slot
-    flush_semaphore: pltpu.SemaphoreType  # DMA semaphores for the async flush
+    gather_semaphore: pl.MemoryRef  # (2,) DMA semaphores, one per x_stage slot
+    flush_semaphore: pl.MemoryRef  # DMA semaphores for the async flush
 
 
 class _FwdOperands(NamedTuple):
@@ -133,16 +133,18 @@ def _vmem_shapes(
     channel_block: int,
 ) -> tuple[dict[str, tuple[int, ...]], ...]:
     """Shapes of the VMEM scratch, the pipelined operands and the live values."""
-    scratch = {
+    scratch: dict[str, tuple[int, ...]] = {
         "x_stage_vmem": (2, x_dim, edge_block_size, channel_block),
         "accumulator_vmem": (out_dim_padded, chunk, channel_block),
         "stage_vmem": (1, out_dim_padded, channel_block),
     }
-    operands = {
+    operands: dict[str, tuple[int, ...]] = {
         "y": (y_dim_padded, 1, edge_block_size),
         "edge_scalars": (num_irrep_blocks, edge_block_size, channel_block),
     }
-    values = {"message_plane": (out_dim, edge_block_size, channel_block)}
+    values: dict[str, tuple[int, ...]] = {
+        "message_plane": (out_dim, edge_block_size, channel_block)
+    }
     return scratch, operands, values
 
 
@@ -308,6 +310,7 @@ class _MessagePassingFwdKernel:
         chunk = num_sublanes
 
         config = params.fwd_config
+        assert config is not None, "params.__post_init__ defaults fwd_config"
         assert config.assume_receiver_sorted, (
             "fwd requires receiver-sorted edges; sort outside the kernel otherwise."
         )
@@ -407,7 +410,7 @@ class _MessagePassingFwdKernel:
                 edge_is_real, n_edge_blocks, edge_block_size
             )
         else:
-            block_order = np.zeros((1,), np.int32)  # unread: index maps stay static
+            block_order = jnp.zeros((1,), jnp.int32)  # unread: index maps stay static
             n_walked_blocks = np.int32(n_edge_blocks)
         n_walked_blocks = jnp.reshape(n_walked_blocks.astype(jnp.int32), (1,))
 
@@ -622,13 +625,14 @@ class _MessagePassingFwdKernel:
                             # y_zi masked to each group, as hi/mid/lo bf16-exact parts
                             lhs_parts = defaultdict(lambda: ([], [], []))
                             for zi, by_z_scale in c.tp_plan:
-                                row = None
+                                row: jax.Array | None = None
                                 for z_scale, terms in by_z_scale:
                                     for _xi, yi, y_scale, x_scale, sign in terms:
                                         q = sign * y_scale * x_scale * z_scale
                                         term = y_vmem[yi, :, :]
                                         term = term if q == 1.0 else q * term
                                         row = term if row is None else row + term
+                                assert row is not None, "a zi has at least one path"
                                 block = c.irrep_block_of_output[zi]
                                 for k, part in enumerate(split_bf16x3(row)):
                                     lhs_parts[block][k].append(
@@ -649,7 +653,7 @@ class _MessagePassingFwdKernel:
                                     x_plane[0, :, :] * edge_scalar_tile(block)
                                 )
                                 # HIGHEST's six bf16 products, one rhs push per part
-                                res = None
+                                res: jax.Array | None = None
                                 for k, rhs_part in enumerate(rhs):
                                     n = 3 - k
                                     product = _dot_exact(
@@ -659,6 +663,7 @@ class _MessagePassingFwdKernel:
                                     for i in range(n):
                                         piece = product[i * rows_n : (i + 1) * rows_n]
                                         res = piece if res is None else res + piece
+                                assert res is not None, "rhs holds three parts"
                                 for j, zi in enumerate(zis):
                                     probe = (
                                         probe + 0.0 * res[j * groups : (j + 1) * groups]

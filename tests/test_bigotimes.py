@@ -30,9 +30,8 @@ jnp.set_printoptions(edgeitems=6, precision=3)
 class _TestBigotimesPullback:
     """Check that Bigotimes.pullback coincides with composition."""
 
+    # `upstream` and `downstream` are class-scoped fixtures in each subclass.
     ins: list[str]
-    upstream: Bigotimes
-    downstream: Bigotimes
 
     batch_size: int = 32
     _seed: int = 42
@@ -62,7 +61,7 @@ class _TestBigotimesPullback:
 
         return composed
 
-    def assert_zero(self, data, tol: int = 1e-6):
+    def assert_zero(self, data, tol: float = 1e-6):
         norm = float(jnp.sqrt(jnp.sum(data**2))) / data.size
         try:
             assert norm < tol
@@ -80,7 +79,7 @@ class _TestBigotimesPullback:
 class _TestBigotimes:
     """Base class for multilinear product tests."""
 
-    out: int | str | None
+    out: str | None
     ins: list[str]
     l_max: int | None = None
     aggregation_method: Literal["scatter"] | Literal["dense"] = "scatter"
@@ -164,7 +163,7 @@ class _TestBigotimes:
         print([rot.shape for rot in rots])
         return rots
 
-    def assert_zero(self, data, tol: int = 1e-6):
+    def assert_zero(self, data, tol: float = 1e-6):
         norm = float(jnp.sqrt(jnp.sum(data**2))) / data.size
         try:
             assert norm < tol

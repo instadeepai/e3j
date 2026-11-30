@@ -12,13 +12,28 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+"""Fused power expansion + index-wise linear on Pallas Mosaic GPU."""
+
 from e3j.pallas_ops.symmetric_contraction.mosaic_gpu.params import (
     PallasMosaicGPUSymmetricContractionConfig,
     PallasMosaicGPUSymmetricContractionParams,
 )
-from e3j.pallas_ops.symmetric_contraction.mosaic_gpu.primitives import (
-    symmetric_contraction_pallas_mosaic_gpu,
-)
+
+# Only the kernels need jaxlib's Mosaic GPU bindings; the parameter classes
+# above are plain dataclasses, so they stay importable on a build without them.
+# `e3j.core` imports this package unconditionally, so stub the entry point
+# rather than let the import fail there.
+try:
+    from e3j.pallas_ops.symmetric_contraction.mosaic_gpu.primitives import (
+        symmetric_contraction_pallas_mosaic_gpu,
+    )
+except ImportError as exc:  # pragma: no cover - depends on the jaxlib build
+
+    def symmetric_contraction_pallas_mosaic_gpu(*_args, _error=exc, **_kwargs):
+        raise NotImplementedError(
+            "Pallas Mosaic GPU is unavailable in this jaxlib build"
+        ) from _error
+
 
 __all__ = [
     "PallasMosaicGPUSymmetricContractionConfig",

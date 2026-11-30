@@ -19,7 +19,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from e3j.spaces import O3Space
+from e3j.spaces import O3Space, O3SpaceLike
 
 
 class Permutation:
@@ -40,6 +40,23 @@ class Permutation:
     def __init__(self, sigma: np.ndarray, axis: int = -1):
         self.sigma = np.asarray(sigma)
         self.axis = axis
+        # Set by `sort`: the representations permuted, and the result.
+        self._source: O3Space | None = None
+        self._target: O3Space | None = None
+
+    @property
+    def source(self) -> O3Space:
+        """Representation being permuted, set by `sort`."""
+        if self._source is None:
+            raise ValueError("`Permutation.source` is only set by `Permutation.sort`.")
+        return self._source
+
+    @property
+    def target(self) -> O3Space:
+        """Representation mapped to, set by `sort`."""
+        if self._target is None:
+            raise ValueError("`Permutation.target` is only set by `Permutation.sort`.")
+        return self._target
 
     @functools.partial(jax.jit, static_argnames=["self"])
     def __call__(self, x: jnp.ndarray) -> jnp.ndarray:
@@ -52,7 +69,7 @@ class Permutation:
         return np.argsort(self.sigma)
 
     @classmethod
-    def sort(cls, source: str | O3Space, axis: int = -1) -> Self:
+    def sort(cls, source: O3SpaceLike, axis: int = -1) -> Self:
         """Sort irreducible blocks by angular momentum and parity.
 
         Note
@@ -69,6 +86,6 @@ class Permutation:
         slices_p = [(slices[pi].start, slices[pi].stop) for pi in inv]
         sigma = np.concatenate([np.arange(i0, i1) for i0, i1 in slices_p])
         perm = cls(sigma, axis=axis)
-        perm.source = rep
-        perm.target = rep_sorted.regroup()
+        perm._source = rep
+        perm._target = rep_sorted.regroup()
         return perm

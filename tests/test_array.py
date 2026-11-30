@@ -33,12 +33,13 @@ class _TestO3Array:
         return O3Space(self._space)
 
     @property
-    def shape(self):
+    def shape(self) -> tuple[int, int, int]:
         n, nd, nc = (self.batch_size, self.dim, self.num_channels)
         if self.layout == "LEADING_CHANNELS":
             return (n, nc, nd)
         elif self.layout == "TRAILING_CHANNELS":
             return (n, nd, nc)
+        raise ValueError(f"Unknown layout {self.layout!r}")
 
     @pytest.fixture(scope="class")
     def inputs(self) -> tuple[jax.Array, jax.Array]:

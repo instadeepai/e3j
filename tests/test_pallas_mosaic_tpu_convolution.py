@@ -861,6 +861,7 @@ def test_radial_edge_scalars_reach_the_kernels_without_a_copy(x_ir):
 
     args = (w, hidden, node, sph, senders, receivers)
     hlo = jax.jit(jax.grad(loss, (0, 1))).lower(*args).compile().as_text()
+    assert hlo is not None
     edge_scalars_size = n_edges * num_blocks * channels
     relayouts = []
     for shape, op in re.findall(
