@@ -114,7 +114,7 @@ class _TestHarmonics:
         The tolerance accommodates TPU float32 matmul precision: e3j and e3nn
         agree to ~1e-6 in float32 on CPU, but the ladder recursion at high ``l``
         accumulates ~1e-4 worst-case error on TPU (even at the ``highest`` matmul
-        precision pinned in ``pytest.ini``).
+        precision pinned in ``pyproject.toml``).
         """
         max_abs = float(jnp.max(jnp.abs(result - expect)))
         try:

@@ -69,8 +69,8 @@ COPY src src
 # Install e3j into environment
 RUN uv sync --extra ops $UV_GROUPS --inexact --frozen
 
-# Copy recipes scripts and tests
+# Copy recipes scripts and tests. The pytest settings need no copy: they live in
+# the `pyproject.toml` copied above, which pytest reads as its inifile.
 RUN mkdir bin/
 COPY Makefile Makefile
 COPY tests tests
-COPY pytest.ini pytest.ini

@@ -118,6 +118,23 @@ ignore-missing-imports = [
     "e3j_ops",
 ]
 
+[tool.pytest.ini_options]
+# `uv run pytest` reads this table as its inifile: pytest only looks inside a
+# `pyproject.toml` that has `[tool.pytest.ini_options]`. `env` is applied by the
+# `pytest-env` plugin, pinned in the `dev` group.
+testpaths = ["tests"]
+# One shell-quoted argument: pytest splits `addopts` with `shlex`.
+addopts = '-m "not e3j_ops and not mosaic_tpu and not multi_devices"'
+env = ["JAX_DEFAULT_MATMUL_PRECISION=highest"]
+markers = [
+    "mosaic_gpu: Pallas Mosaic GPU kernels (needs a CUDA jaxlib; skips below sm_90)",
+    "slow",
+    "tolerated: passing with high tolerance only",
+    "e3j_ops: build and run requires GPU",
+    "mosaic_tpu: run require TPU",
+    "multi_devices: test that require multiple devices",
+]
+
 [tool.ruff]
 target-version = "py312"
 # Only honoured for explicitly-passed paths with `--force-exclude`, which the
