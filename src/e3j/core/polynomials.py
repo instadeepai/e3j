@@ -373,11 +373,12 @@ class Polynomial:
         x, dx = primals[0], tangents[0]
         Px = self(x)
         dPx = self.diff(x)
-        # broadcast dx with dPx: (N, *shape, 3, 1)
-        # - N : batch dimension, common to dPx and dx
+        # broadcast dx with dPx: (*bshape, *shape, 3, 1)
+        # - bshape : leading batch dimensions, common to dPx and dx
         # - shape : additional dimensions for e.g. gradient coordinates
         # - 1 : dummy dimension for 3x3 @ 3x1 batch_matmul
-        axes = (*range(1, len(self.shape)), -1)
+        b = x.ndim - 1
+        axes = (*range(b, b + len(self.shape) - 1), -1)
         dx_ = jnp.expand_dims(dx @ self.coords, axis=axes)
         return Px, (dPx @ dx_).squeeze(-1)
 
