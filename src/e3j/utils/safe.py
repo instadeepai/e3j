@@ -28,10 +28,10 @@ def safe_sqrt(x: jnp.ndarray, eps: float = 1e-7) -> jnp.ndarray:
 
 def safe_abs(x: jnp.ndarray, eps: float = 1e-7) -> jnp.ndarray:
     """Safe absolute value."""
-    return safe_sqrt(x**2)
+    return safe_sqrt(x**2, eps)
 
 
-@partial(jax.jit, static_argnames=["axis"])
+@partial(jax.jit, static_argnames=["order", "axis"])
 def safe_norm(
     x: jnp.ndarray,
     order: int = 2,

@@ -247,3 +247,41 @@ class TestHarmonics5Norm(_TestHarmonics):
 
     out = "0e + 1o + 2e + 3o + 4e + 5o"
     normalization = "norm"
+
+
+@pytest.mark.parametrize(
+    "shape",
+    [(3,), (2, 3, 3), (2, 5, 3)],
+    ids=["1d", "3d_square_last_two", "3d_batched"],
+)
+def test_harmonics_arbitrary_leading_batch_dims(shape):
+    """Harmonics(normalize=True) matches 2D reference and e3nn for arbitrary [..., 3] shapes."""
+    r = random.normal(random.key(321), shape)
+    h = Harmonics(2, normalize=True, normalization="component")
+
+    out = h(r)
+    flat_ref = h(r.reshape(-1, 3)).reshape((*shape[:-1], -1))
+    e3nn_ref = e3nn.spherical_harmonics(
+        e3nn.Irreps("0e + 1o + 2e"), r, True, normalization="component"
+    ).array
+
+    assert out.shape == (*shape[:-1], 9)
+    assert float(jnp.max(jnp.abs(out - flat_ref))) < 1e-6
+    assert float(jnp.max(jnp.abs(out - e3nn_ref))) < 1e-5
+
+
+@pytest.mark.parametrize(
+    "shape",
+    [(3,), (2, 4, 3)],
+    ids=["1d", "3d_batched"],
+)
+def test_harmonics_second_order_jacfwd_leading_dims(shape):
+    """Higher-order jacfwd through Polynomial._custom_jvp works for 1D and 3D+ leading shapes."""
+    r = random.normal(random.key(654), shape)
+    h = Harmonics(2, normalize=False)
+
+    hess_fwd = jax.jacfwd(jax.jacfwd(h))(r)
+    hess_rev = jax.jacrev(jax.jacfwd(h))(r)
+
+    assert hess_fwd.shape == (*shape[:-1], 9, *shape, *shape)
+    assert float(jnp.max(jnp.abs(hess_fwd - hess_rev))) < 1e-5

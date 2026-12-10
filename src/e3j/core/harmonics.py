@@ -94,7 +94,7 @@ class Harmonics:
         """Evaluate polynomials on a 3D point cloud."""
         if self.normalize:
             norm = safe_norm(r, axis=-1)
-            r_norm = r / norm[:, None]
+            r_norm = r / norm[..., None]
             Yr = self.polynomial(r_norm)
         else:
             Yr = self.polynomial(r)
